@@ -240,7 +240,7 @@ function PinnedLooks({ active }: { active: boolean }) {
           transition={enterTransition}
           className="relative h-full"
         >
-          <h1 className="sr-only">Dress the model — the WTFLEX AW26 drop</h1>
+          <h1 className="sr-only">Dress the model — the FRMZERO AW26 drop</h1>
 
           {/* Huge outlined collection word, crossfading per outfit. */}
           <div className="pointer-events-none absolute inset-0">
@@ -292,7 +292,7 @@ function PinnedLooks({ active }: { active: boolean }) {
                 {/* 2. The man himself — always mounted, bottom of the stack. */}
                 <Image
                   src={MODEL_BASE}
-                  alt="Model standing front-on in the WTFLEX base outfit"
+                  alt="Model standing front-on in the FRMZERO base outfit"
                   fill
                   sizes={MODEL_SIZES}
                   preload

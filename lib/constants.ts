@@ -5,8 +5,8 @@
 
 export const BRAND = {
   /** Swap the text wordmark for an <Image> logo later — see <Wordmark />. */
-  wordmark: "WTFLEX",
-  name: "WTFLEX",
+  wordmark: "FRMZERO",
+  name: "FRMZERO",
   tagline: "Wear the noise",
   domain: "wtflex.in",
   email: "studio@wtflex.in",

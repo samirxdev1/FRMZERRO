@@ -10,9 +10,9 @@ const poppins = Poppins({
 });
 
 export const metadata: Metadata = {
-  title: "WTFLEX — Wear the Noise",
+  title: "FRMZERO — Wear the Noise",
   description:
-    "WTFLEX is a premium Indian streetwear label built around heavyweight T-shirts, oversized fits and pieces made to move.",
+    "FRMZERO is a premium Indian streetwear label built around heavyweight T-shirts, oversized fits and pieces made to move.",
 };
 
 export const viewport: Viewport = {

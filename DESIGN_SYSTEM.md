@@ -1,6 +1,6 @@
-# WTFLEX — Design System
+# FRMZERO — Design System
 
-The single source of truth for the WTFLEX (premium Indian streetwear) web experience.
+The single source of truth for the FRMZERO (premium Indian streetwear) web experience.
 Everything in the codebase must trace back to a token defined here. If a value is
 missing, **add it here first**, then use it.
 
