@@ -140,7 +140,7 @@ export default function ProductCard({ product, index }: ProductCardProps) {
               />
             </div>
 
-            {/* Tilt (rotateX/rotateY, own perspective) → float + hover scale."""
+            {/* Tilt (rotateX/rotateY, own perspective) → float + hover scale. */}
             <motion.div
               style={{
                 rotateX: rotateX as MotionValue<number>,

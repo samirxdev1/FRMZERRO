@@ -11,14 +11,16 @@ import { Search, ShoppingBag, User, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useCart } from "@/lib/cart";
 import {
   ACCOUNT_LINKS,
   BRAND,
-  CART_COUNT,
   NAV_LINKS,
   SOCIAL_LINKS,
 } from "@/lib/constants";
 import {
+  DURATION,
+  EASE_IN_OUT,
   TAP_SCALE,
   drawerBackdrop,
   drawerContainer,
@@ -114,21 +116,29 @@ function IconButton({
 }
 
 function CartButton({ ring }: { ring: string }) {
+  const { count } = useCart();
+  const reduced = useReducedMotion();
+
   return (
     <motion.button
       type="button"
-      aria-label={`Cart, ${CART_COUNT} items`}
+      aria-label={`Cart, ${count} items`}
       whileTap={{ scale: TAP_SCALE }}
       className={`relative inline-flex size-11 items-center justify-center rounded-btn transition-opacity duration-[var(--dur-fast)] ease-[var(--ease-in-out)] hover:opacity-70 disabled:cursor-not-allowed disabled:opacity-50 ${ring}`}
     >
       <ShoppingBag className="size-5" strokeWidth={1.75} aria-hidden="true" />
-      {CART_COUNT > 0 && (
-        <span
+      {count > 0 && (
+        <motion.span
+          /* Remounts on each add, replaying a small scale pulse — no bounce. */
+          key={count}
           aria-hidden="true"
+          initial={reduced ? false : { scale: 1.15 }}
+          animate={{ scale: 1 }}
+          transition={reduced ? { duration: 0 } : { duration: DURATION.fast, ease: EASE_IN_OUT }}
           className="absolute right-1 top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-pill bg-accent px-1 text-micro text-paper"
         >
-          {CART_COUNT}
-        </span>
+          {count}
+        </motion.span>
       )}
     </motion.button>
   );
