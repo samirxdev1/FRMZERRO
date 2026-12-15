@@ -15,6 +15,7 @@ import Link from "next/link";
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -128,7 +129,15 @@ function HeaderBlock({ width, reduced }: { width: number | string; reduced: bool
  * The whole card is a single stretched link, so the "Shop this tee" line is an
  * affordance rather than a second focus stop.
  */
-function LookCardBody({ look, imageX }: { look: Look; imageX?: MotionValue<number> }) {
+function LookCardBody({
+  look,
+  imageX,
+  onImageLoad,
+}: {
+  look: Look;
+  imageX?: MotionValue<number>;
+  onImageLoad?: () => void;
+}) {
   return (
     <article className="group relative">
       <div
@@ -153,6 +162,7 @@ function LookCardBody({ look, imageX }: { look: Look; imageX?: MotionValue<numbe
               height={MODEL_CANVAS.height}
               sizes={IMAGE_SIZES}
               loading="lazy"
+              onLoad={onImageLoad}
               className="h-full w-full object-cover"
             />
           </div>
@@ -206,42 +216,33 @@ function LookCardBody({ look, imageX }: { look: Look; imageX?: MotionValue<numbe
   );
 }
 
-/** One card on the pinned track: the nearest card to centre comes forward. */
+/** One card on the pinned track: image parallax only — nothing scales or fades. */
 function PinnedCard({
   look,
   progress,
   centerProgress,
   onFocusCard,
+  onImageLoad,
 }: {
   look: Look;
   progress: MotionValue<number>;
   /** Track progress at which this card sits dead centre. */
   centerProgress: number;
   onFocusCard: (centerProgress: number, event: FocusEvent<HTMLDivElement>) => void;
+  onImageLoad: () => void;
 }) {
   const span = LOOKBOOK.parallaxSpan;
   const input = [centerProgress - span, centerProgress, centerProgress + span];
-
-  const scale = useTransform(
-    progress,
-    input,
-    [LOOKBOOK.restScale, LOOKBOOK.focusScale, LOOKBOOK.restScale],
-  );
-  const opacity = useTransform(
-    progress,
-    input,
-    [LOOKBOOK.restOpacity, LOOKBOOK.focusOpacity, LOOKBOOK.restOpacity],
-  );
   const imageX = useTransform(progress, input, [-PARALLAX_PX, 0, PARALLAX_PX]);
 
   return (
     <motion.div
       variants={cardReveal}
-      style={{ scale, opacity, width: LOOKBOOK.cardWidth }}
+      style={{ width: LOOKBOOK.cardWidth }}
       onFocus={(event) => onFocusCard(centerProgress, event)}
       className="relative shrink-0"
     >
-      <LookCardBody look={look} imageX={imageX} />
+      <LookCardBody look={look} imageX={imageX} onImageLoad={onImageLoad} />
     </motion.div>
   );
 }
@@ -258,7 +259,9 @@ function PinnedLookbook() {
   const [viewport, setViewport] = useState(0);
   const [active, setActive] = useState(0);
 
-  /* Track width and item centres, measured — never guessed from the tokens. */
+  /* Track width and item centres, measured — never guessed from the tokens. The
+     track carries `LOOKBOOK.edge` padding on both sides, so `scrollWidth` is the
+     whole travel and the first / last card always land fully in view. */
   const measure = useCallback(() => {
     const track = trackRef.current;
     if (!track) return;
@@ -274,15 +277,17 @@ function PinnedLookbook() {
     );
   }, []);
 
-  useEffect(() => {
+  /* Measured before paint, then re-measured whenever geometry can change: a
+     track resize, a window resize, an image decoding, a webfont landing. */
+  useLayoutEffect(() => {
     measure();
     const track = trackRef.current;
     if (!track) return;
 
     const observer = new ResizeObserver(measure);
     observer.observe(track);
-    for (const child of Array.from(track.children)) observer.observe(child);
     window.addEventListener("resize", measure);
+    void document.fonts?.ready.then(measure);
 
     return () => {
       observer.disconnect();
@@ -293,7 +298,9 @@ function PinnedLookbook() {
   /* One master progress value; every card layer is a `useTransform` off it. */
   const { scrollYProgress } = useScroll({ target: sectionRef, offset: [...LOOKBOOK.offset] });
   const smooth = useSpring(scrollYProgress, LOOKBOOK.spring);
-  const x = useTransform(smooth, [0, 1], [0, -distance]);
+  /* 1px of scroll ≈ 1px of travel, with a short hold at each end so the first
+     and last card rest fully visible instead of snapping past. */
+  const x = useTransform(smooth, [0, 0.05, 0.95, 1], [0, 0, -distance, -distance]);
 
   const centerProgressOf = useCallback(
     (center: number) => (distance > 0 ? (center - viewport / 2) / distance : 0.5),
@@ -365,6 +372,7 @@ function PinnedLookbook() {
               progress={smooth}
               centerProgress={centerProgressOf(centers[index + 1] ?? viewport / 2)}
               onFocusCard={onFocusCard}
+              onImageLoad={measure}
             />
           ))}
         </motion.div>
@@ -389,29 +397,39 @@ function PinnedLookbook() {
 
 function SnapLookbook({ reduced }: { reduced: boolean }) {
   const scrollerRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef(0);
   const [active, setActive] = useState(0);
 
+  useEffect(() => () => cancelAnimationFrame(frameRef.current), []);
+
+  /* Read the scroll position once per frame, then set state only when the
+     nearest card actually changes — so a fast swipe never floods React. */
   const handleScroll = useCallback(() => {
-    const scroller = scrollerRef.current;
-    if (!scroller) return;
+    if (frameRef.current) return;
 
-    const anchor = scroller.scrollLeft + scroller.clientWidth / 2;
-    let best = 1;
-    let bestDistance = Infinity;
+    frameRef.current = requestAnimationFrame(() => {
+      frameRef.current = 0;
+      const scroller = scrollerRef.current;
+      if (!scroller) return;
 
-    Array.from(scroller.children).forEach((child, index) => {
-      const el = child as HTMLElement;
-      const gap = Math.abs(el.offsetLeft + el.offsetWidth / 2 - anchor);
-      if (gap < bestDistance) {
-        bestDistance = gap;
-        best = index;
-      }
-    });
+      const anchor = scroller.scrollLeft + scroller.clientWidth / 2;
+      let best = 1;
+      let bestDistance = Infinity;
 
-    // The first child is the header block, so looks start at 1.
-    setActive((current) => {
-      const next = Math.max(0, best - 1);
-      return current === next ? current : next;
+      Array.from(scroller.children).forEach((child, index) => {
+        const el = child as HTMLElement;
+        const gap = Math.abs(el.offsetLeft + el.offsetWidth / 2 - anchor);
+        if (gap < bestDistance) {
+          bestDistance = gap;
+          best = index;
+        }
+      });
+
+      // The first child is the header block, so looks start at 1.
+      setActive((current) => {
+        const next = Math.max(0, best - 1);
+        return current === next ? current : next;
+      });
     });
   }, []);
 
@@ -436,7 +454,7 @@ function SnapLookbook({ reduced }: { reduced: boolean }) {
         viewport={VIEWPORT}
         variants={staggerContainer(LOOKBOOK.stagger)}
         className="no-scrollbar flex snap-x snap-mandatory items-start overflow-x-auto scroll-px-4 px-4 pb-2 md:scroll-px-8 md:px-8"
-        style={{ gap: LOOKBOOK.gap }}
+        style={{ gap: LOOKBOOK.gap, overscrollBehaviorX: "contain" }}
       >
         <HeaderBlock width={`${LOOKBOOK.snapCardVw}vw`} reduced={reduced} />
 

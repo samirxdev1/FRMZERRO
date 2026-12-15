@@ -364,16 +364,16 @@ export const SPOTLIGHT = {
 export const spotlightTee: Variants = {
   enter: (dir: number) => ({
     x: `${(dir >= 0 ? -1 : 1) * SPOTLIGHT.slide * 100}%`,
-    clipPath: dir >= 0 ? "inset(0% 100% 0% 0%)" : "inset(0% 0% 0% 100%)",
+    opacity: 0,
   }),
   center: {
     x: "0%",
-    clipPath: "inset(0% 0% 0% 0%)",
+    opacity: 1,
     transition: { duration: SPOTLIGHT.colourDuration, ease: EASE_OUT_EXPO },
   },
   exit: (dir: number) => ({
     x: `${(dir >= 0 ? 1 : -1) * SPOTLIGHT.slide * 100}%`,
-    clipPath: dir >= 0 ? "inset(0% 0% 0% 100%)" : "inset(0% 100% 0% 0%)",
+    opacity: 0,
     transition: { duration: SPOTLIGHT.colourDuration, ease: EASE_OUT_EXPO },
   }),
 };
@@ -412,7 +412,7 @@ export const LOOKBOOK = {
   /** `useScroll` offset — the pin runs from the section's top to its bottom. */
   offset: ["start start", "end end"] as const,
   /** Smoothing applied to the raw scrub progress. */
-  spring: { stiffness: 70, damping: 24, mass: 0.6 } as const,
+  spring: { stiffness: 120, damping: 30, mass: 0.3 } as const,
   /** Gap between track items, px. */
   gap: 24,
   /** Desktop card width, px. */
@@ -427,11 +427,6 @@ export const LOOKBOOK = {
   parallax: 0.06,
   /** …over this many progress units either side of the card's centre. */
   parallaxSpan: 0.3,
-  /** The card nearest the viewport centre → focus; its neighbours rest. */
-  focusScale: 1,
-  restScale: 0.96,
-  focusOpacity: 1,
-  restOpacity: 0.7,
   /** Card image zoom under `(hover: hover)`. */
   hoverScale: 1.04,
   /** Reveal stagger on first view, s. */

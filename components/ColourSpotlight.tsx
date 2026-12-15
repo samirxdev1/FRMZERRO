@@ -9,7 +9,7 @@ import {
   useTransform,
 } from "framer-motion";
 import Image from "next/image";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AddToCartLabel } from "@/components/ui/AddToCartLabel";
 import { Button } from "@/components/ui/Button";
 import { Price } from "@/components/ui/Price";
@@ -22,7 +22,6 @@ import {
   SPOTLIGHT,
   STAGGER,
   cardContainer,
-  maskReveal,
   maskUp,
   revealItem,
   rowEnter,
@@ -31,7 +30,7 @@ import {
   spotlightWord,
   useTiltOnPointer,
 } from "@/lib/motion";
-import { SPOTLIGHT_COLOURS, SPOTLIGHT_TEE, TEE_IMAGE } from "@/lib/products";
+import { SPOTLIGHT_COLOURS, SPOTLIGHT_TEE } from "@/lib/products";
 import { useAddToCart } from "@/lib/use-add-to-cart";
 
 /* ============================================================
@@ -48,7 +47,7 @@ import { useAddToCart } from "@/lib/use-add-to-cart";
    ============================================================ */
 
 const VIEWPORT = { once: true, margin: "-80px" } as const;
-const STAGE_SIZES = "(min-width: 1024px) 55vw, 92vw";
+const STAGE_SIZES = "(min-width: 1024px) 58vw, 100vw";
 
 /** Scroll-linked bands, widened to `number[]` so `useTransform` keeps a number output. */
 const ROTATE_BAND: number[] = [SPOTLIGHT.rotate.from, SPOTLIGHT.rotate.to];
@@ -72,13 +71,22 @@ export default function ColourSpotlight() {
 
   const colour = SPOTLIGHT_COLOURS[index];
 
+  /* Warm the browser cache for all four colourways, so switching never shows an
+     empty frame while the next tee decodes. */
+  useEffect(() => {
+    for (const option of SPOTLIGHT_COLOURS) {
+      const image = new window.Image();
+      image.src = option.image;
+    }
+  }, []);
+
   /* Scroll-linked life: -4deg → 4deg and ±24px, smoothed. */
   const { scrollYProgress } = useScroll({
     target: stageRef,
     offset: ["start end", "end start"],
   });
-  const rotateRaw = useTransform(scrollYProgress, [0, 1], ROTATE_BAND);
-  const driftRaw = useTransform(scrollYProgress, [0, 1], DRIFT_BAND);
+  const rotateRaw = useTransform(scrollYProgress, [0, 1], ROTATE_BAND, { clamp: true });
+  const driftRaw = useTransform(scrollYProgress, [0, 1], DRIFT_BAND, { clamp: true });
   const rotate = useSpring(rotateRaw, SPOTLIGHT.spring);
   const drift = useSpring(driftRaw, SPOTLIGHT.spring);
 
@@ -103,23 +111,18 @@ export default function ColourSpotlight() {
   const teeMotion = reduced ? spotlightFade : spotlightTee;
 
   return (
-    <section id="colour-spotlight" className="bg-ink py-16 text-paper md:py-24 lg:py-32">
+    <section id="colour-spotlight" className="bg-ink py-16 text-paper lg:py-24">
       <div className="mx-auto w-full max-w-content px-4 md:px-8 lg:px-12">
-        <div className="grid gap-10 lg:grid-cols-12 lg:items-center lg:gap-12">
+        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-12">
           {/* ---------------- Stage (7 cols) ---------------- */}
-          <motion.div
+          <div
             ref={stageRef}
-            variants={reduced ? undefined : maskReveal}
-            initial={reduced ? undefined : "hidden"}
-            whileInView={reduced ? undefined : "show"}
-            viewport={VIEWPORT}
-            onPointerMove={tilt.onPointerMove}
-            onPointerLeave={tilt.onPointerLeave}
-            className="relative isolate col-span-1 flex aspect-[4/5] items-center justify-center overflow-hidden rounded-media bg-ink-raised p-6 md:p-10 lg:col-span-7 lg:aspect-[7/6]"
+            className="relative isolate aspect-[4/5] w-full min-w-0 max-w-[640px] overflow-hidden rounded-media bg-ink-raised lg:col-span-7 lg:max-w-none"
           >
-            {/* Huge outlined colour name, behind the tee. */}
+            {/* Huge outlined colour name, behind the tee — inside the clipped
+                stage, so `nowrap` can never widen the page. */}
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-              <AnimatePresence custom={dir} initial={false}>
+              <AnimatePresence mode="sync" custom={dir} initial={false}>
                 <motion.span
                   key={colour.id}
                   custom={dir}
@@ -127,7 +130,7 @@ export default function ColourSpotlight() {
                   initial="enter"
                   animate="center"
                   exit="exit"
-                  className="word-outline absolute select-none whitespace-nowrap text-center text-[clamp(3.5rem,9vw,7.5rem)] font-bold uppercase leading-none opacity-25"
+                  className="word-outline absolute select-none whitespace-nowrap text-center text-[clamp(4rem,22vw,18rem)] font-bold uppercase leading-none opacity-25"
                   aria-hidden="true"
                 >
                   {colour.colorName}
@@ -135,19 +138,25 @@ export default function ColourSpotlight() {
               </AnimatePresence>
             </div>
 
-            {/* Tee: pointer tilt (rotateX/rotateY) wraps the scroll rotate + drift,
-                which in turn wraps the colour-change wipe. */}
+            {/* Outer wrapper: pointer tilt. */}
             <motion.div
+              onPointerMove={tilt.onPointerMove}
+              onPointerLeave={tilt.onPointerLeave}
               style={{
                 rotateX: tilt.rotateX,
                 rotateY: tilt.rotateY,
                 transformPerspective: tilt.perspective,
                 transformStyle: "preserve-3d",
               }}
-              className="relative h-full w-full"
+              className="absolute inset-0"
             >
-              <div className="absolute inset-0">
-                <AnimatePresence custom={dir} initial={false}>
+              {/* Inner wrapper: scroll-linked rotate + drift — kept separate
+                  from the AnimatePresence child so the two never fight. */}
+              <motion.div
+                style={{ rotate: reduced ? 0 : rotate, y: reduced ? 0 : drift }}
+                className="absolute inset-0"
+              >
+                <AnimatePresence mode="sync" custom={dir} initial={false}>
                   <motion.div
                     key={colour.id}
                     custom={dir}
@@ -155,22 +164,21 @@ export default function ColourSpotlight() {
                     initial="enter"
                     animate="center"
                     exit="exit"
-                    style={{ rotate: reduced ? 0 : rotate, y: reduced ? 0 : drift }}
-                    className="absolute inset-0 p-[8%]"
+                    className="absolute inset-0"
                   >
-                    <div ref={setTee} className="relative h-full w-full">
+                    <div ref={setTee} className="absolute inset-0">
                       <Image
                         src={colour.image}
                         alt={`${colour.colorName} ${SPOTLIGHT_TEE.name}`}
-                        width={TEE_IMAGE.width}
-                        height={TEE_IMAGE.height}
+                        fill
+                        priority
                         sizes={STAGE_SIZES}
-                        className="h-full w-full object-contain"
+                        className="object-contain p-[10%]"
                       />
                     </div>
                   </motion.div>
                 </AnimatePresence>
-              </div>
+              </motion.div>
             </motion.div>
 
             {/* Soft floor shadow, under the tee. */}
@@ -178,7 +186,7 @@ export default function ColourSpotlight() {
               aria-hidden="true"
               className="pointer-events-none absolute bottom-[8%] left-1/2 h-4 w-[42%] -translate-x-1/2 rounded-[50%] bg-ink opacity-60 blur-xl"
             />
-          </motion.div>
+          </div>
 
           {/* ---------------- Details (5 cols) ---------------- */}
           <motion.div
@@ -186,7 +194,7 @@ export default function ColourSpotlight() {
             initial={reduced ? undefined : "hidden"}
             whileInView={reduced ? undefined : "show"}
             viewport={VIEWPORT}
-            className="col-span-1 lg:col-span-5"
+            className="col-span-1 min-w-0 lg:col-span-5 lg:sticky lg:top-24"
           >
             <span className="block overflow-hidden pb-[0.08em]">
               <motion.span
@@ -217,7 +225,11 @@ export default function ColourSpotlight() {
                 {COLOUR_SPOTLIGHT_COPY.colourLabel}
               </span>
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <div role="group" aria-label={COLOUR_SPOTLIGHT_COPY.colourLabel} className="flex items-center gap-2">
+                <div
+                  role="group"
+                  aria-label={COLOUR_SPOTLIGHT_COPY.colourLabel}
+                  className="flex flex-wrap items-center gap-2"
+                >
                   {SPOTLIGHT_COLOURS.map((option, optionIndex) => (
                     <Swatch
                       key={option.id}
