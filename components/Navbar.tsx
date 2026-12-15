@@ -3,6 +3,7 @@
 import {
   AnimatePresence,
   motion,
+  useAnimationControls,
   useMotionValueEvent,
   useReducedMotion,
   useScroll,
@@ -11,17 +12,25 @@ import { Search, ShoppingBag, User, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { useCart } from "@/lib/cart";
+import { RollingNumber } from "@/components/ui/RollingNumber";
+import {
+  useCartCount,
+  useCartHydrated,
+  useCartLandedAt,
+  useCartStore,
+} from "@/lib/cart";
 import {
   ACCOUNT_LINKS,
+  AUTO_OPEN_MINI_CART,
   BRAND,
+  CART_PATH,
   NAV_LINKS,
   SOCIAL_LINKS,
 } from "@/lib/constants";
 import {
-  DURATION,
-  EASE_IN_OUT,
+  NAVBAR_PIN_RELEASE_MS,
   TAP_SCALE,
+  badgePulse,
   drawerBackdrop,
   drawerContainer,
   drawerItem,
@@ -35,6 +44,7 @@ import {
   navbarShell,
   revealItem,
 } from "@/lib/motion";
+import { useModal } from "@/lib/use-modal";
 
 /** Turn the bar solid once the page scrolls past this many px. */
 const SOLID_THRESHOLD = 24;
@@ -82,8 +92,8 @@ const SOCIAL_ICONS: Record<string, ReactNode> = {
 };
 
 /** Focus ring. Flips to `--paper` over the dark hero so it stays visible. */
-function focusRing(atTop: boolean) {
-  return atTop
+function focusRing(overDark: boolean) {
+  return overDark
     ? "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-paper focus-visible:ring-offset-2 focus-visible:ring-offset-transparent"
     : "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-paper";
 }
@@ -115,29 +125,65 @@ function IconButton({
   );
 }
 
+/**
+ * The cart icon. Registers itself so a flight can aim at it, opens the mini
+ * cart on click, and pulses its badge (plus a small upward nudge) the moment a
+ * flight — or an immediate add — lands. The count only paints after hydration,
+ * so the first frame always matches the server.
+ */
 function CartButton({ ring }: { ring: string }) {
-  const { count } = useCart();
+  const count = useCartCount();
+  const hydrated = useCartHydrated();
+  const landedAt = useCartLandedAt();
+  const addCartIcon = useCartStore((state) => state.addCartIcon);
+  const removeCartIcon = useCartStore((state) => state.removeCartIcon);
+  const openMiniCart = useCartStore((state) => state.openMiniCart);
   const reduced = useReducedMotion();
+
+  const badge = useAnimationControls();
+  const icon = useAnimationControls();
+  const landed = useRef(0);
+
+  useEffect(() => {
+    if (landedAt === landed.current) return;
+    landed.current = landedAt;
+    if (reduced) return;
+
+    void badge.start({
+      scale: [...badgePulse.scale],
+      transition: { duration: badgePulse.duration, ease: badgePulse.ease },
+    });
+    void icon.start({
+      y: [-badgePulse.nudge, 0],
+      transition: { duration: badgePulse.duration, ease: badgePulse.ease },
+    });
+  }, [landedAt, reduced, badge, icon]);
+
+  const show = hydrated && count > 0;
 
   return (
     <motion.button
       type="button"
-      aria-label={`Cart, ${count} items`}
+      ref={(el) => {
+        if (!el) return;
+        addCartIcon(el);
+        return () => removeCartIcon(el);
+      }}
+      onClick={openMiniCart}
+      aria-label={`Open cart, ${count} ${count === 1 ? "item" : "items"}`}
       whileTap={{ scale: TAP_SCALE }}
-      className={`relative inline-flex size-11 items-center justify-center rounded-btn transition-opacity duration-[var(--dur-fast)] ease-[var(--ease-in-out)] hover:opacity-70 disabled:cursor-not-allowed disabled:opacity-50 ${ring}`}
+      className={`relative inline-flex size-11 items-center justify-center rounded-btn transition-opacity duration-[var(--dur-fast)] ease-[var(--ease-in-out)] hover:opacity-70 ${ring}`}
     >
-      <ShoppingBag className="size-5" strokeWidth={1.75} aria-hidden="true" />
-      {count > 0 && (
+      <motion.span animate={icon} className="inline-flex" aria-hidden="true">
+        <ShoppingBag className="size-5" strokeWidth={1.75} aria-hidden="true" />
+      </motion.span>
+      {show && (
         <motion.span
-          /* Remounts on each add, replaying a small scale pulse — no bounce. */
-          key={count}
+          animate={badge}
           aria-hidden="true"
-          initial={reduced ? false : { scale: 1.15 }}
-          animate={{ scale: 1 }}
-          transition={reduced ? { duration: 0 } : { duration: DURATION.fast, ease: EASE_IN_OUT }}
           className="absolute right-1 top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-pill bg-accent px-1 text-micro text-paper"
         >
-          {count}
+          <RollingNumber value={count} className="text-micro text-paper" />
         </motion.span>
       )}
     </motion.button>
@@ -153,11 +199,30 @@ export default function Navbar({ active }: { active: boolean }) {
   const [retracted, setRetracted] = useState(false);
   const [atTop, setAtTop] = useState(true);
 
-  const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const lastY = useRef(0);
 
   const { scrollY } = useScroll();
+
+  /* A flight (or an immediate add) lands → open the mini cart and release the
+     navbar pin 1.5s later. `lastLanded` seeds with the current value so a
+     remount never fires it spuriously. */
+  const landedAt = useCartLandedAt();
+  const lastLanded = useRef(landedAt);
+  useEffect(() => {
+    if (landedAt === lastLanded.current) return;
+    lastLanded.current = landedAt;
+
+    if (AUTO_OPEN_MINI_CART) useCartStore.getState().openMiniCart();
+
+    const timer = window.setTimeout(
+      () => useCartStore.getState().unpinNavbar(),
+      NAVBAR_PIN_RELEASE_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [landedAt]);
+
+  const pinned = useCartStore((state) => state.navbarPinned);
 
   /* The drawer is open only while the current path matches the path it was
      opened on — so any navigation (link, back/forward) closes it for free. */
@@ -167,6 +232,9 @@ export default function Navbar({ active }: { active: boolean }) {
     () => setOpenPath((current) => (current === pathname ? null : pathname)),
     [pathname],
   );
+
+  // Scroll lock, focus trap, Escape-to-close — shared with the mini cart.
+  useModal(open, panelRef, closeMenu);
 
   useMotionValueEvent(scrollY, "change", (latest) => {
     const previous = lastY.current;
@@ -179,62 +247,13 @@ export default function Navbar({ active }: { active: boolean }) {
     else setRetracted(false);
   });
 
-  // Scroll lock + focus trap while the drawer is open.
-  useEffect(() => {
-    if (!open) return;
+  // `/cart` is solid from the first frame — never the transparent hero state.
+  const onCart = pathname === CART_PATH;
+  const solid = !atTop || onCart;
 
-    const doc = document.documentElement;
-    doc.classList.add("menu-lock");
-
-    const panel = panelRef.current;
-    const trigger = triggerRef.current;
-    const previouslyFocused = document.activeElement as HTMLElement | null;
-
-    const getFocusable = () =>
-      panel
-        ? Array.from(
-            panel.querySelectorAll<HTMLElement>(
-              'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
-            ),
-          ).filter((el) => el.tabIndex >= 0 && el.offsetParent !== null)
-        : [];
-
-    getFocusable()[0]?.focus();
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        closeMenu();
-        return;
-      }
-      if (event.key !== "Tab") return;
-
-      const items = getFocusable();
-      if (items.length === 0) return;
-
-      const first = items[0];
-      const last = items[items.length - 1];
-
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      doc.classList.remove("menu-lock");
-      (previouslyFocused ?? trigger)?.focus();
-    };
-  }, [open, closeMenu]);
-
-  const shellState = !active ? "hidden" : reduced || !retracted ? "shown" : "away";
-  const surface = atTop ? "text-paper" : "text-ink";
-  const ring = focusRing(atTop);
+  const shellState = !active ? "hidden" : reduced || !retracted || pinned ? "shown" : "away";
+  const surface = solid ? "text-ink" : "text-paper";
+  const ring = focusRing(!solid);
 
   const barContent = "text-nav font-medium uppercase";
 
@@ -252,7 +271,7 @@ export default function Navbar({ active }: { active: boolean }) {
           aria-hidden="true"
           variants={navbarBackdrop}
           initial="hidden"
-          animate={atTop ? "hidden" : "show"}
+          animate={solid ? "show" : "hidden"}
           className="absolute inset-0 border-b border-line bg-paper"
         />
 
@@ -283,7 +302,7 @@ export default function Navbar({ active }: { active: boolean }) {
                 <motion.div key={link.href} variants={navItem} className="flex">
                   <Link
                     href={link.href}
-                    className={`group inline-flex min-h-11 items-center rounded-btn transition-opacity duration-[var(--dur-fast)] hover:opacity-70 ${barContent} ${link.accent && !atTop ? "text-accent" : ""} ${ring}`}
+                    className={`group inline-flex min-h-11 items-center rounded-btn transition-opacity duration-[var(--dur-fast)] hover:opacity-70 ${barContent} ${link.accent && solid ? "text-accent" : ""} ${ring}`}
                   >
                     <span className="relative inline-block">
                       {link.label}
@@ -320,7 +339,6 @@ export default function Navbar({ active }: { active: boolean }) {
           >
             <motion.div variants={navItem} className="flex justify-start">
               <motion.button
-                ref={triggerRef}
                 type="button"
                 onClick={toggleMenu}
                 aria-expanded={open}

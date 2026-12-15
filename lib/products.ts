@@ -1,5 +1,6 @@
 /* ============================================================
-   Featured products — the data source for the grid after the pin.
+   Featured products + the colour-spotlight tee — the data source for the
+   product grid, the colour spotlight and the cart.
    Rulebook: DESIGN_SYSTEM.md §H
 
    Images point at the optimised FLAT tee shots produced by
@@ -7,6 +8,9 @@
    the model renders. `TEE_IMAGE` is their shared trimmed size (see
    /public/model/README.md).
    ============================================================ */
+
+/** The sizes every tee ships in unless a product overrides them. */
+export const DEFAULT_SIZES = ["S", "M", "L", "XL"] as const;
 
 export type Product = {
   id: string;
@@ -24,6 +28,8 @@ export type Product = {
   /** Flat tee product shot, trimmed to `TEE_IMAGE`. */
   image: string;
   href: string;
+  /** Available sizes. Defaults to `DEFAULT_SIZES`. */
+  sizes: string[];
 };
 
 /**
@@ -43,6 +49,7 @@ export const PRODUCTS: Product[] = [
     colorHex: "#6C4C8A",
     image: "/model/optimized/tee-purple.webp",
     href: "/products/still-going-tee",
+    sizes: [...DEFAULT_SIZES],
   },
   {
     id: "after-hours-tee",
@@ -55,6 +62,7 @@ export const PRODUCTS: Product[] = [
     colorHex: "#141414",
     image: "/model/optimized/tee-black.webp",
     href: "/products/after-hours-tee",
+    sizes: [...DEFAULT_SIZES],
   },
   {
     id: "field-notes-tee",
@@ -66,6 +74,7 @@ export const PRODUCTS: Product[] = [
     colorHex: "#4E6B4A",
     image: "/model/optimized/tee-green.webp",
     href: "/products/field-notes-tee",
+    sizes: [...DEFAULT_SIZES],
   },
   {
     id: "slow-burn-tee",
@@ -76,5 +85,99 @@ export const PRODUCTS: Product[] = [
     colorHex: "#D1809B",
     image: "/model/optimized/tee-pink.webp",
     href: "/products/slow-burn-tee",
+    sizes: [...DEFAULT_SIZES],
   },
 ];
+
+/* ============================================================
+   Colour spotlight — ONE tee, four colourways.
+   Each colourway carries its own product id so the cart can tell the colours
+   apart (the cart line keys on `productId`), while the cut, name and price are
+   shared across the row.
+   ============================================================ */
+
+export type TeeColour = {
+  /** Variant product id — uniquely identifies the colour in the cart. */
+  id: string;
+  colorName: string;
+  colorHex: string;
+  /** Flat tee shot for this colourway. */
+  image: string;
+};
+
+/** The spotlight tee: one cut, shared name / price / sizes. */
+export const SPOTLIGHT_TEE = {
+  name: "Boxy Oversized Tee",
+  category: "Oversized T-Shirt",
+  price: 1899,
+  sizes: [...DEFAULT_SIZES],
+  href: "/products/boxy-oversized-tee",
+} as const;
+
+export const SPOTLIGHT_COLOURS: TeeColour[] = [
+  {
+    id: "boxy-oversized-tee-violet",
+    colorName: "Violet",
+    colorHex: "#6C4C8A",
+    image: "/model/optimized/tee-purple.webp",
+  },
+  {
+    id: "boxy-oversized-tee-black",
+    colorName: "Jet Black",
+    colorHex: "#141414",
+    image: "/model/optimized/tee-black.webp",
+  },
+  {
+    id: "boxy-oversized-tee-moss",
+    colorName: "Moss",
+    colorHex: "#4E6B4A",
+    image: "/model/optimized/tee-green.webp",
+  },
+  {
+    id: "boxy-oversized-tee-rose",
+    colorName: "Rose",
+    colorHex: "#D1809B",
+    image: "/model/optimized/tee-pink.webp",
+  },
+];
+
+/* ============================================================
+   Catalogue — one flat lookup the cart reads to resolve a `productId`
+   (from a grid card OR a spotlight colourway) back to name, price, colour
+   and image. Nothing downstream needs the product's shape beyond this.
+   ============================================================ */
+
+export type CatalogEntry = {
+  id: string;
+  name: string;
+  category: string;
+  price: number;
+  compareAt?: number;
+  colorName: string;
+  colorHex: string;
+  image: string;
+  href: string;
+  sizes: string[];
+};
+
+const gridEntries: CatalogEntry[] = PRODUCTS.map((product) => ({ ...product }));
+
+const spotlightEntries: CatalogEntry[] = SPOTLIGHT_COLOURS.map((colour) => ({
+  id: colour.id,
+  name: SPOTLIGHT_TEE.name,
+  category: SPOTLIGHT_TEE.category,
+  price: SPOTLIGHT_TEE.price,
+  colorName: colour.colorName,
+  colorHex: colour.colorHex,
+  image: colour.image,
+  href: SPOTLIGHT_TEE.href,
+  sizes: [...SPOTLIGHT_TEE.sizes],
+}));
+
+export const CATALOG: Record<string, CatalogEntry> = Object.fromEntries(
+  [...gridEntries, ...spotlightEntries].map((entry) => [entry.id, entry]),
+);
+
+export function getProduct(id: string): CatalogEntry | undefined {
+  return CATALOG[id];
+}

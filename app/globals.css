@@ -10,6 +10,8 @@
   --ink: #000000;
   --paper: #ffffff;
   --ink-soft: #2e2a39;
+  /* Raised surface on dark (e.g. the colour spotlight stage) — see §B. */
+  --ink-raised: #111111;
   --muted: rgba(0, 0, 0, 0.6);
   --line: rgba(0, 0, 0, 0.1);
   --accent: #ce0000;
@@ -37,6 +39,7 @@
   --color-ink: var(--ink);
   --color-paper: var(--paper);
   --color-ink-soft: var(--ink-soft);
+  --color-ink-raised: var(--ink-raised);
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-accent: var(--accent);

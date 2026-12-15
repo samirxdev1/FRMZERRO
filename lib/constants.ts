@@ -67,3 +67,27 @@ export const SCROLL_PER_OUTFIT = { desktop: 520, mobile: 440 } as const;
  * shared 3:4 canvas (`cx`, `cy` = the shirt's centre; `w`, `h` = its size,
  * sleeves included), all as fractions of that canvas. Nothing here guesses it.
  */
+
+/* ============================================================
+   Cart business rules — clearly named placeholders so the client
+   can change them in one place. Amounts are in INR.
+   ============================================================ */
+
+/** Order subtotal at or above which shipping is free. */
+export const FREE_SHIPPING_THRESHOLD = 1999; // TODO: confirm with client
+
+/** Flat shipping fee charged below the free-shipping threshold. */
+export const SHIPPING_FEE = 99; // TODO: confirm with client
+
+/** Discount codes mapped to the percentage taken off the subtotal. */
+export const DISCOUNT_CODES: Record<string, number> = { FLEX10: 10 }; // TODO: confirm with client
+
+/** Open the mini cart automatically after an item lands in the navbar. */
+export const AUTO_OPEN_MINI_CART = true;
+
+/** Minimum and maximum quantity for a single cart line. */
+export const MIN_QTY = 1;
+export const MAX_QTY = 10;
+
+/** Flip cart surfaces to their dark variants — used by the cart-page chrome. */
+export const CART_PATH = "/cart";

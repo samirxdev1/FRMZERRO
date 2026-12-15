@@ -1,6 +1,6 @@
-import { cubicBezier, useTransform, type MotionValue } from "framer-motion";
+import { cubicBezier, useReducedMotion, useSpring, useTransform, type MotionValue } from "framer-motion";
 import type { Transition, Variants } from "framer-motion";
-import { useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
 
 /* ============================================================
    Motion tokens — the only place motion values are defined.
@@ -160,6 +160,162 @@ export const MARQUEE = {
   gap: 64,
 } as const;
 
+/* ---------------- Add to cart & cart UI (DESIGN_SYSTEM.md §E) ---------------- */
+
+/** The flying-tee clone: source rect → navbar cart icon. */
+export const flyToCart = {
+  /** Total flight time, seconds. */
+  duration: 0.85,
+  /** How far the clone rises before it drops into the cart, px. */
+  lift: 80,
+  /** Keyframe stops for the vertical lift: up, then down into the icon. */
+  liftTimes: [0, 0.35, 1] as const,
+  /** End rotate, degrees. */
+  rotate: -12,
+  /** Opacity holds until this share of the flight, then falls to zero. */
+  fadeAt: 0.85,
+} as const;
+
+/** How long the navbar stays pinned after a flight lands, ms. */
+export const NAVBAR_PIN_RELEASE_MS = 1500;
+
+/** The mini-cart drawer: slides in from the right. */
+export const drawerSlide: Variants = {
+  hidden: { x: "100%" },
+  show: { x: "0%", transition: { duration: 0.5, ease: EASE_OUT_EXPO } },
+  exit: { x: "100%", transition: { duration: 0.5, ease: EASE_OUT_EXPO } },
+};
+
+/**
+ * One cart row arriving (also reused by the spotlight's detail column).
+ * `exit` is the cart page's remove: the row slips out to the right and fades.
+ */
+export const rowEnter: Variants = {
+  hidden: { opacity: 0, y: 24 },
+  show: { opacity: 1, y: 0, transition: { duration: DURATION.base, ease: EASE_OUT_EXPO } },
+  exit: { opacity: 0, x: 24, transition: { duration: DURATION.base, ease: EASE_OUT_EXPO } },
+};
+
+/** The cart summary arriving from the right, once the rows have landed. */
+export const summaryEnter: Variants = {
+  hidden: { opacity: 0, x: 24 },
+  show: { opacity: 1, x: 0, transition: { duration: DURATION.base, ease: EASE_OUT_EXPO } },
+};
+
+/** A rolling number — quantity steppers and the animated totals. */
+export const numberRoll = {
+  /** Time for the number to settle, seconds. */
+  duration: 0.5,
+  ease: EASE_OUT_EXPO,
+  /** Masked-slide offsets for an increase / decrease. */
+  up: { from: "100%", to: "0%" },
+  down: { from: "-100%", to: "0%" },
+} as const;
+
+/** The "you forgot a size" shake on the size selector. */
+export const shake = {
+  x: [0, -6, 6, -4, 4, 0],
+  duration: 0.35,
+  ease: EASE_IN_OUT,
+} as const;
+
+/** The cart badge pulse when a flight lands (no bounce). */
+export const badgePulse = {
+  scale: [1, 1.25, 1] as const,
+  duration: 0.3,
+  ease: EASE_OUT_EXPO,
+  /** The cart icon's small downward nudge, px, on landing. */
+  nudge: 2,
+} as const;
+
+/** Add-to-cart button state timing, ms. */
+export const addToCart = {
+  /** Minimum "Adding" time so the state change reads as deliberate. */
+  minAddingMs: 350,
+  /** How long "Added" + the check icon stays up before it resets. */
+  addedMs: 1600,
+} as const;
+
+/** The cart's counting numbers (line totals, summary). `useSpring` + `useTransform`. */
+export const countSpring = {
+  /** Time for a value to settle on its new number, seconds. */
+  duration: 0.5,
+  /** No overshoot — a price must never bounce (DESIGN_SYSTEM.md §E). */
+  bounce: 0,
+} as const;
+
+/** In-page cart feedback timings, ms. */
+export const CART_FEEDBACK = {
+  /** How long the "Item removed" undo toast stays up. */
+  toastMs: 5000,
+  /** How long a just-added mini-cart line stays outlined. */
+  highlightMs: 1200,
+} as const;
+
+/* ---------------- Colour spotlight (DESIGN_SYSTEM.md §E) ---------------- */
+
+export const SPOTLIGHT = {
+  /** How far the tee slides during a colour change, as a share of the stage. */
+  slide: 0.18,
+  /** How far the outlined colour word parallaxes against the tee, as a share. */
+  wordShift: 0.1,
+  /** Colour-change duration, seconds. */
+  colourDuration: 0.6,
+  /** Reduced-motion crossfade duration, seconds. */
+  reducedDuration: 0.3,
+  /** Scroll-linked tee rotation band, degrees. */
+  rotate: { from: -4, to: 4 },
+  /** Scroll-linked vertical drift, px. */
+  drift: 24,
+  /** Smoothing for the scroll-linked values. */
+  spring: { stiffness: 120, damping: 24, mass: 0.5 } as const,
+} as const;
+
+/**
+ * The spotlight tee through a colour change. The new colour always enters from
+ * the direction of travel and the previous one leaves the opposite way — the
+ * same rule the hero uses, reversed when the user picks an earlier colour.
+ * `AnimatePresence` reads `custom` (the direction) for both in and out.
+ */
+export const spotlightTee: Variants = {
+  enter: (dir: number) => ({
+    x: `${(dir >= 0 ? -1 : 1) * SPOTLIGHT.slide * 100}%`,
+    clipPath: dir >= 0 ? "inset(0% 100% 0% 0%)" : "inset(0% 0% 0% 100%)",
+  }),
+  center: {
+    x: "0%",
+    clipPath: "inset(0% 0% 0% 0%)",
+    transition: { duration: SPOTLIGHT.colourDuration, ease: EASE_OUT_EXPO },
+  },
+  exit: (dir: number) => ({
+    x: `${(dir >= 0 ? 1 : -1) * SPOTLIGHT.slide * 100}%`,
+    clipPath: dir >= 0 ? "inset(0% 0% 0% 100%)" : "inset(0% 100% 0% 0%)",
+    transition: { duration: SPOTLIGHT.colourDuration, ease: EASE_OUT_EXPO },
+  }),
+};
+
+/** The huge outlined colour name: a crossfade with a small opposite parallax. */
+export const spotlightWord: Variants = {
+  enter: (dir: number) => ({ opacity: 0, x: `${(dir >= 0 ? 1 : -1) * SPOTLIGHT.wordShift * 100}%` }),
+  center: {
+    opacity: 1,
+    x: "0%",
+    transition: { duration: SPOTLIGHT.colourDuration, ease: EASE_OUT_EXPO },
+  },
+  exit: (dir: number) => ({
+    opacity: 0,
+    x: `${(dir >= 0 ? -1 : 1) * SPOTLIGHT.wordShift * 100}%`,
+    transition: { duration: SPOTLIGHT.colourDuration, ease: EASE_OUT_EXPO },
+  }),
+};
+
+/** Reduced motion: the colour change drops to a plain crossfade. */
+export const spotlightFade: Variants = {
+  enter: { opacity: 0 },
+  center: { opacity: 1, transition: { duration: SPOTLIGHT.reducedDuration, ease: EASE_IN_OUT } },
+  exit: { opacity: 0, transition: { duration: SPOTLIGHT.reducedDuration, ease: EASE_IN_OUT } },
+};
+
 /* ---------------- Pointer capability ---------------- */
 
 const HOVER_QUERY = "(hover: hover)";
@@ -180,6 +336,54 @@ const getHoverServerSnapshot = () => false;
  */
 export function useHoverCapable(): boolean {
   return useSyncExternalStore(subscribeToHover, getHoverSnapshot, getHoverServerSnapshot);
+}
+
+/** What `useTiltOnPointer` hands back to a tilting surface. */
+export type TiltOnPointer = {
+  /** Springy rotateX / rotateY for the tilt wrapper. */
+  rotateX: MotionValue<number>;
+  rotateY: MotionValue<number>;
+  /** Attach to the tilting element. */
+  onPointerMove: (event: ReactPointerEvent<HTMLElement>) => void;
+  /** Attach to the same element to reset on leave. */
+  onPointerLeave: () => void;
+  /** Whether the tilt is live (hover-capable and motion allowed). */
+  enabled: boolean;
+  /** Perspective to set on the wrapper, px. */
+  perspective: number;
+};
+
+/**
+ * Pointer tilt shared by the product cards and the colour spotlight. Turns a
+ * pointer position into a small rotateX / rotateY, smoothed by the `hoverTilt`
+ * spring. Disabled on touch and under reduced motion, so it returns to rest.
+ */
+export function useTiltOnPointer(max: number = hoverTilt.max): TiltOnPointer {
+  const hoverCapable = useHoverCapable();
+  const reduced = useReducedMotion();
+  const enabled = hoverCapable && !reduced;
+
+  const rotateX = useSpring(0, hoverTilt.spring);
+  const rotateY = useSpring(0, hoverTilt.spring);
+
+  const onPointerMove = useCallback(
+    (event: ReactPointerEvent<HTMLElement>) => {
+      if (!enabled) return;
+      const rect = event.currentTarget.getBoundingClientRect();
+      const px = (event.clientX - rect.left) / rect.width - 0.5;
+      const py = (event.clientY - rect.top) / rect.height - 0.5;
+      rotateY.set(px * max * 2);
+      rotateX.set(-py * max * 2);
+    },
+    [enabled, max, rotateX, rotateY],
+  );
+
+  const onPointerLeave = useCallback(() => {
+    rotateX.set(0);
+    rotateY.set(0);
+  }, [rotateX, rotateY]);
+
+  return { rotateX, rotateY, onPointerMove, onPointerLeave, enabled, perspective: hoverTilt.perspective };
 }
 
 /* ---------------- Navbar ---------------- */

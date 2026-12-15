@@ -36,6 +36,7 @@ the Tailwind theme via `@theme inline`.
 | `--line`     | `rgba(0,0,0,0.1)`         | `border-line` `bg-line`    | Hairline borders / dividers      |
 | `--accent`   | `#CE0000`                 | `text-accent` `bg-accent`  | Sale tags, cart badge, highlights|
 | `--surface`  | `#F5F5F5`                 | `bg-surface`               | Very light neutral tint behind product photography |
+| `--ink-raised`| `#111111`                | `bg-ink-raised`            | Raised surface on dark (colour-spotlight stage) |
 
 Rules:
 
@@ -263,6 +264,40 @@ The product grid and the brand marquee reuse named tokens from `lib/motion.ts`:
 | `MARQUEE.velocityReference` | `1200px/s` | Scroll velocity that reaches the ceiling.           |
 | `MARQUEE.spring`       | `stiffness 300, damping 40, mass 0.6` | Scroll-velocity smoothing.            |
 | `MARQUEE.height`       | `96px`        | Strip height; logos `28–36px`, `64px` gaps.            |
+
+### Add to cart, cart UI & colour spotlight
+
+The shared `useAddToCart()` flow and the cart surfaces read their values from
+these `lib/motion.ts` tokens — never from inline numbers.
+
+| Token                  | Value         | Use                                                    |
+| ---------------------- | ------------- | ------------------------------------------------------ |
+| `flyToCart`            | `duration 0.85s`, `lift 80px`, `liftTimes [0, .35, 1]`, `rotate -12deg`, `fadeAt 0.85` | The clone's curved flight from the source image to the navbar cart icon. |
+| `NAVBAR_PIN_RELEASE_MS`| `1500`        | How long the navbar stays pinned after a flight lands, ms. |
+| `drawerSlide`          | `x 100%→0`, `0.5s`, ease-out-expo | The mini-cart drawer.                     |
+| `rowEnter`             | `opacity 0→1, y 24→0`; `exit` `opacity→0, x 24` | One cart row / the spotlight detail column arriving — and the cart page's remove. |
+| `summaryEnter`         | `opacity 0→1, x 24→0`  | The cart summary arriving once the rows have landed.   |
+| `numberRoll`           | `0.5s`, ease-out-expo | Masked number roll for quantities and totals. |
+| `countSpring`          | `duration 0.5s, bounce 0` | The counting price/total numbers (`useSpring` + `useTransform`). |
+| `shake`                | `x [0,-6,6,-4,4,0]`, `0.35s` | The size-check shake.                     |
+| `badgePulse`           | `scale [1, 1.25, 1]`, `0.3s`, ease-out-expo, `nudge 2px` | The cart badge (and icon nudge) on landing. |
+| `addToCart.minAddingMs`| `350`         | Minimum "Adding" window before the label may advance.  |
+| `addToCart.addedMs`    | `1600`        | How long "Added" stays up before it resets.            |
+| `CART_FEEDBACK.toastMs`| `5000`        | The cart page's undo toast lifetime.                   |
+| `CART_FEEDBACK.highlightMs` | `1200`   | How long a just-added line stays outlined.             |
+| `SPOTLIGHT.slide`      | `0.18`        | Colour-change travel, as a share of the stage width.   |
+| `SPOTLIGHT.wordShift`  | `0.1`         | Outlined colour word parallax against the tee, as a share. |
+| `SPOTLIGHT.colourDuration` | `0.6s`    | Colour-change duration (clip-path wipe).               |
+| `SPOTLIGHT.reducedDuration` | `0.3s`   | Reduced-motion colour crossfade.                       |
+| `SPOTLIGHT.rotate`     | `-4deg … 4deg`| Scroll-linked tee rotation band.                       |
+| `SPOTLIGHT.drift`      | `24px`        | Scroll-linked vertical drift.                          |
+| `SPOTLIGHT.spring`     | `stiffness 120, damping 24, mass 0.5` | Smoothing for the scroll-linked values.   |
+| `spotlightTee`         | `enter` left / `exit` right (+ `clip-path` inset); reversed for an earlier colour | The tee through a colour change; `AnimatePresence` reads `custom`. |
+| `spotlightWord`        | crossfade + opposite parallax (`wordShift`) | The huge outlined colour name.              |
+| `spotlightFade`        | plain crossfade, `reducedDuration` | The reduced-motion colour change.    |
+
+`useTiltOnPointer(max)` wraps `hoverTilt` into a reusable pointer-tilt hook —
+the same tilt the product cards use, now shared with the colour spotlight.
 
 ### Reduced motion
 

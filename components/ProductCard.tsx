@@ -1,16 +1,12 @@
 "use client";
 
-import {
-  motion,
-  useReducedMotion,
-  useSpring,
-  type MotionValue,
-} from "framer-motion";
-import { Check, Heart, Plus, ShoppingBag } from "lucide-react";
+import { motion, useReducedMotion, useSpring, type MotionValue } from "framer-motion";
+import { Check, Heart, Plus } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { useCart } from "@/lib/cart";
+import { AddToCartLabel } from "@/components/ui/AddToCartLabel";
+import { Price } from "@/components/ui/Price";
 import {
   DURATION,
   EASE_IN_OUT,
@@ -23,11 +19,8 @@ import {
   softFade,
   useHoverCapable,
 } from "@/lib/motion";
-import { formatPrice } from "@/lib/outfits";
 import { TEE_IMAGE, type Product } from "@/lib/products";
-
-/** How long the "Added" confirmation stays up, ms. */
-const ADDED_MS = 1600;
+import { useAddToCart } from "@/lib/use-add-to-cart";
 
 /** Grid column width hints, matching the section's `grid-cols-*`. */
 const CARD_SIZES = "(min-width: 1280px) 25vw, (min-width: 1024px) 33vw, 50vw";
@@ -41,36 +34,36 @@ type ProductCardProps = {
 /**
  * One product card.
  *
- * A flat product shot on a tinted `--surface` panel, with the whole card acting
- * as a link (a stretched overlay) while the wishlist and quick-add buttons sit
- * above it. Motion is entirely token-driven: the scroll reveal and image wipe
- * come from the parent grid's variants, the pointer tilt / idle float / hover
- * scale come from `hoverTilt` and `cardFloat`, and everything reduces to a plain
- * fade under `prefers-reduced-motion`.
+ * The quick add now expands into size chips inside its own footprint (a
+ * `layoutId` morph, no height animation) — hovering the desktop bar or tapping
+ * the touch icon reveals S / M / L / XL, and choosing one runs the shared
+ * add-to-cart flow and flies the tee to the navbar. The scroll reveal, image
+ * wipe, pointer tilt and idle float are unchanged; everything reduces to a
+ * plain fade under `prefers-reduced-motion`.
  */
 export default function ProductCard({ product, index }: ProductCardProps) {
-  const { addItem } = useCart();
-  const hoverCapable = useHoverCapable();
+  const { status, add } = useAddToCart();
   const reduced = useReducedMotion();
 
   const [wishlisted, setWishlisted] = useState(false);
-  const [added, setAdded] = useState(false);
   const [hovered, setHovered] = useState(false);
+  const [expanded, setExpanded] = useState(false);
 
-  const imageRef = useRef<HTMLDivElement>(null);
+  const teeRef = useRef<HTMLDivElement>(null);
   const rotateX = useSpring(0, hoverTilt.spring);
   const rotateY = useSpring(0, hoverTilt.spring);
 
+  // `useHoverCapable` renders the touch layout on the server; the desktop bar
+  // swaps in after hydration (no mismatch). Hover-only affordances read this.
+  const hoverCapable = useHoverCapable();
   const motionOK = hoverCapable && !reduced;
   const teeActive = motionOK && hovered;
   const floatEnabled = motionOK && !hovered;
 
-  /* "Added" is a one-shot confirmation, so it needs a timer — nothing per frame. */
+  // Collapse the size chips whenever the pointer leaves the card.
   useEffect(() => {
-    if (!added) return;
-    const timer = window.setTimeout(() => setAdded(false), ADDED_MS);
-    return () => window.clearTimeout(timer);
-  }, [added]);
+    if (!hovered) setExpanded(false);
+  }, [hovered]);
 
   const resetTilt = () => {
     rotateX.set(0);
@@ -78,7 +71,7 @@ export default function ProductCard({ product, index }: ProductCardProps) {
   };
 
   const handleTilt = (event: ReactPointerEvent<HTMLLIElement>) => {
-    const element = imageRef.current;
+    const element = teeRef.current;
     if (!motionOK || !element) return;
 
     const rect = element.getBoundingClientRect();
@@ -89,9 +82,9 @@ export default function ProductCard({ product, index }: ProductCardProps) {
     rotateX.set(-py * hoverTilt.max * 2);
   };
 
-  const handleAdd = () => {
-    addItem();
-    setAdded(true);
+  const handlePick = (size: string) => {
+    setExpanded(false);
+    add({ productId: product.id, size, source: teeRef.current });
   };
 
   const floatTransition = floatEnabled
@@ -104,7 +97,24 @@ export default function ProductCard({ product, index }: ProductCardProps) {
       }
     : { duration: DURATION.base, ease: EASE_IN_OUT };
 
-  const priceLabel = formatPrice(product.price);
+  const sizeRow = (
+    <motion.div
+      layoutId={`quick-add-${product.id}`}
+      className="flex h-11 w-full bg-ink text-paper"
+    >
+      {product.sizes.map((size) => (
+        <button
+          key={size}
+          type="button"
+          onClick={() => handlePick(size)}
+          aria-label={`Add ${product.name}, size ${size}, to cart`}
+          className="flex-1 text-nav font-medium uppercase tracking-nav transition-colors duration-[var(--dur-fast)] ease-[var(--ease-in-out)] hover:bg-paper hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-paper motion-reduce:transition-none"
+        >
+          {size}
+        </button>
+      ))}
+    </motion.div>
+  );
 
   return (
     <motion.li
@@ -125,7 +135,6 @@ export default function ProductCard({ product, index }: ProductCardProps) {
           style={{ aspectRatio: "4 / 5" }}
         >
           <motion.div
-            ref={imageRef}
             variants={reduced ? softFade : maskReveal}
             className="absolute inset-0"
           >
@@ -151,6 +160,7 @@ export default function ProductCard({ product, index }: ProductCardProps) {
               className="absolute inset-0 p-[11%]"
             >
               <motion.div
+                ref={teeRef}
                 className="relative h-full w-full"
                 animate={{
                   scale: teeActive ? 1.06 : 1,
@@ -207,24 +217,42 @@ export default function ProductCard({ product, index }: ProductCardProps) {
           </motion.button>
 
           {hoverCapable ? (
-            /* Desktop: a full-width bar that slides up out of the panel on hover. */
-            <button
-              type="button"
-              onClick={handleAdd}
-              className="absolute inset-x-0 bottom-0 z-20 flex h-11 translate-y-full items-center justify-center bg-ink text-paper transition-transform duration-[var(--dur-base)] ease-[var(--ease-out-expo)] group-hover/card:translate-y-0 group-focus-within/card:translate-y-0 motion-reduce:transition-none"
+            /* Desktop: a full-width bar that slides up on hover, then morphs
+               into the size chips as the pointer reaches it. */
+            <div
+              onPointerEnter={() => setExpanded(true)}
+              className="absolute inset-x-0 bottom-0 z-20 h-11 translate-y-full overflow-hidden transition-transform duration-[var(--dur-base)] ease-[var(--ease-out-expo)] group-hover/card:translate-y-0 group-focus-within/card:translate-y-0 motion-reduce:transition-none"
             >
-              <AddLabel added={added} />
-            </button>
+              {expanded ? (
+                sizeRow
+              ) : (
+                <motion.button
+                  layoutId={`quick-add-${product.id}`}
+                  type="button"
+                  onClick={() => setExpanded(true)}
+                  aria-label={`Add ${product.name} to cart`}
+                  aria-disabled={status === "adding"}
+                  className="flex h-11 w-full items-center justify-center bg-ink text-paper"
+                >
+                  <AddToCartLabel status={status} />
+                </motion.button>
+              )}
+            </div>
+          ) : expanded ? (
+            /* Touch: the tapped icon expands into the same chips row. */
+            <div className="absolute inset-x-0 bottom-0 z-20">{sizeRow}</div>
           ) : (
             /* Touch: a small, always-visible icon button — nothing hover-only. */
             <motion.button
+              layoutId={`quick-add-${product.id}`}
               type="button"
               aria-label={`Add ${product.name} to cart`}
-              onClick={handleAdd}
+              aria-disabled={status === "adding"}
+              onClick={() => setExpanded(true)}
               whileTap={{ scale: TAP_SCALE }}
               className="absolute bottom-3 right-3 z-20 inline-flex size-11 items-center justify-center rounded-pill bg-ink text-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
             >
-              {added ? (
+              {status === "added" ? (
                 <Check className="size-5" strokeWidth={2} aria-hidden="true" />
               ) : (
                 <Plus className="size-5" strokeWidth={2} aria-hidden="true" />
@@ -239,14 +267,7 @@ export default function ProductCard({ product, index }: ProductCardProps) {
           <h3 className="mt-1 text-body font-medium">{product.name}</h3>
 
           <div className="mt-2 flex items-center justify-between gap-3">
-            <span className="flex items-baseline gap-2">
-              <span className="text-body font-medium">{priceLabel}</span>
-              {product.compareAt !== undefined && (
-                <span className="text-small text-muted line-through">
-                  {formatPrice(product.compareAt)}
-                </span>
-              )}
-            </span>
+            <Price value={product.price} compareAt={product.compareAt} />
 
             <span className="flex items-center gap-2">
               <span
@@ -263,31 +284,9 @@ export default function ProductCard({ product, index }: ProductCardProps) {
       {/* Stretched link: the whole card navigates, the buttons above do not. */}
       <Link
         href={product.href}
-        aria-label={`${product.name}, ${priceLabel}`}
+        aria-label={`${product.name}, ${product.colorName}`}
         className="absolute inset-0 z-10 rounded-media focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
       />
     </motion.li>
-  );
-}
-
-/** The masked "Add to cart" → "Added" text swap inside the quick-add bar. */
-function AddLabel({ added }: { added: boolean }) {
-  return (
-    <span className="relative block h-5 overflow-hidden text-nav font-medium uppercase tracking-nav">
-      <motion.span
-        className="block"
-        animate={{ y: added ? "-50%" : "0%" }}
-        transition={{ duration: DURATION.fast, ease: EASE_IN_OUT }}
-      >
-        <span className="flex h-5 items-center justify-center gap-2">
-          <ShoppingBag className="size-4" strokeWidth={1.75} aria-hidden="true" />
-          Add to cart
-        </span>
-        <span className="flex h-5 items-center justify-center gap-2">
-          <Check className="size-4" strokeWidth={2} aria-hidden="true" />
-          Added
-        </span>
-      </motion.span>
-    </span>
   );
 }
