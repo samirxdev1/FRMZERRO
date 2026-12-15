@@ -24,10 +24,17 @@ type CartEmptyStateProps = {
   compact?: boolean;
   /** Called when the CTA is followed, so a drawer can close itself. */
   onCta?: () => void;
+  /** Where the CTA goes — the cart page sends it back to the product section. */
+  href?: string;
   className?: string;
 };
 
-export function CartEmptyState({ compact = false, onCta, className = "" }: CartEmptyStateProps) {
+export function CartEmptyState({
+  compact = false,
+  onCta,
+  href = "/collections/t-shirts",
+  className = "",
+}: CartEmptyStateProps) {
   const reduced = useReducedMotion();
 
   return (
@@ -63,7 +70,7 @@ export function CartEmptyState({ compact = false, onCta, className = "" }: CartE
       )}
 
       <Link
-        href="/collections/t-shirts"
+        href={href}
         onClick={onCta}
         className={`${buttonClasses("primary", compact ? "mt-4 w-full" : "mt-6")} active:scale-[0.97] motion-reduce:active:scale-100`}
       >

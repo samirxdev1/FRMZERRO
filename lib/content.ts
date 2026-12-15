@@ -34,6 +34,8 @@ export const COLOUR_SPOTLIGHT_COPY = {
 /** Shared strings for the mini cart and the cart page. */
 export const CART_COPY = {
   title: "Your cart",
+  /** The sticky summary panel's heading on the cart page. */
+  summaryTitle: "Order summary",
   continueShopping: "Continue shopping",
   viewCart: "View cart",
   checkout: "Checkout",

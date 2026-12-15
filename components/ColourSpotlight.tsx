@@ -50,6 +50,10 @@ import { useAddToCart } from "@/lib/use-add-to-cart";
 const VIEWPORT = { once: true, margin: "-80px" } as const;
 const STAGE_SIZES = "(min-width: 1024px) 55vw, 92vw";
 
+/** Scroll-linked bands, widened to `number[]` so `useTransform` keeps a number output. */
+const ROTATE_BAND: number[] = [SPOTLIGHT.rotate.from, SPOTLIGHT.rotate.to];
+const DRIFT_BAND: number[] = [SPOTLIGHT.drift, -SPOTLIGHT.drift];
+
 export default function ColourSpotlight() {
   const reduced = useReducedMotion();
   const { status, busy, sizeError, shakeKey, add, clearSizeError } = useAddToCart();
@@ -73,8 +77,8 @@ export default function ColourSpotlight() {
     target: stageRef,
     offset: ["start end", "end start"],
   });
-  const rotateRaw = useTransform(scrollYProgress, [0, 1], [SPOTLIGHT.rotate.from, SPOTLIGHT.rotate.to]);
-  const driftRaw = useTransform(scrollYProgress, [0, 1], [SPOTLIGHT.drift, -SPOTLIGHT.drift]);
+  const rotateRaw = useTransform(scrollYProgress, [0, 1], ROTATE_BAND);
+  const driftRaw = useTransform(scrollYProgress, [0, 1], DRIFT_BAND);
   const rotate = useSpring(rotateRaw, SPOTLIGHT.spring);
   const drift = useSpring(driftRaw, SPOTLIGHT.spring);
 

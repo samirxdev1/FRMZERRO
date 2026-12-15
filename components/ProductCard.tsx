@@ -4,7 +4,7 @@ import { motion, useReducedMotion, useSpring, type MotionValue } from "framer-mo
 import { Check, Heart, Plus } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { AddToCartLabel } from "@/components/ui/AddToCartLabel";
 import { Price } from "@/components/ui/Price";
 import {
@@ -59,11 +59,6 @@ export default function ProductCard({ product, index }: ProductCardProps) {
   const motionOK = hoverCapable && !reduced;
   const teeActive = motionOK && hovered;
   const floatEnabled = motionOK && !hovered;
-
-  // Collapse the size chips whenever the pointer leaves the card.
-  useEffect(() => {
-    if (!hovered) setExpanded(false);
-  }, [hovered]);
 
   const resetTilt = () => {
     rotateX.set(0);
@@ -123,6 +118,9 @@ export default function ProductCard({ product, index }: ProductCardProps) {
       onPointerEnter={() => motionOK && setHovered(true)}
       onPointerLeave={() => {
         setHovered(false);
+        // Hover-driven chips close with the pointer; touch and keyboard keep
+        // them open until a size is picked.
+        if (hoverCapable) setExpanded(false);
         resetTilt();
       }}
       onPointerMove={handleTilt}

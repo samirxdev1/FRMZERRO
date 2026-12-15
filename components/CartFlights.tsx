@@ -2,7 +2,6 @@
 
 import { motion } from "framer-motion";
 import Image from "next/image";
-import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useCartStore, type Flight } from "@/lib/cart";
 import { EASE_IN_OUT, flyToCart } from "@/lib/motion";
@@ -61,10 +60,10 @@ function FlyingClone({ flight, onDone }: { flight: Flight; onDone: (id: string) 
 export default function CartFlights() {
   const flights = useCartStore((state) => state.flights);
   const completeFlight = useCartStore((state) => state.completeFlight);
-  const [mounted, setMounted] = useState(false);
 
-  useEffect(() => setMounted(true), []);
-  if (!mounted) return null;
+  // Flights only ever start from a user gesture, so an empty list means there
+  // is nothing to portal — and nothing to render on the server either.
+  if (flights.length === 0) return null;
 
   return createPortal(
     <>

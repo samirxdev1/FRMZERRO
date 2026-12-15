@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { useRef } from "react";
+import { useState } from "react";
 import { numberRoll } from "@/lib/motion";
 
 /* ============================================================
@@ -18,10 +18,16 @@ type RollingNumberProps = {
 
 export function RollingNumber({ value, className = "", live = "off" }: RollingNumberProps) {
   const reduced = useReducedMotion();
-  const previous = useRef(value);
-  // 1 when the value grew (slide up), -1 when it shrank (slide down).
-  const direction = value >= previous.current ? 1 : -1;
-  previous.current = value;
+
+  // Remember where the number came from: 1 when the value grew (the new digit
+  // slides up), -1 when it shrank. State — not a ref — so the comparison is a
+  // legal render-phase update, guarded so it can never loop.
+  const [previous, setPrevious] = useState(value);
+  const [direction, setDirection] = useState(1);
+  if (previous !== value) {
+    setDirection(value > previous ? 1 : -1);
+    setPrevious(value);
+  }
 
   return (
     <span

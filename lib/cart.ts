@@ -17,7 +17,6 @@ import { persist } from "zustand/middleware";
 import { useMemo } from "react";
 import {
   addLine,
-  clampQty,
   computeCart,
   setLineQty,
   type CartLine,
