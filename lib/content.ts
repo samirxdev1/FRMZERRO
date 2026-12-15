@@ -122,3 +122,27 @@ export const CART_COPY = {
   checkoutDemo: "Checkout is not part of this demo",
   trustLine: "Secure checkout, easy 14-day returns across India.",
 } as const;
+
+/** The global footer — the newsletter, the link columns and the legal row. */
+export const FOOTER_COPY = {
+  newsletter: {
+    eyebrow: "The list",
+    heading: "First to every drop.",
+    intro:
+      "New colourways, restocks and studio-only releases. One email when it matters, nothing in between.",
+    placeholder: "your@email.com",
+    submit: "Sign up",
+    success: "You are on the list. Confirm your email to lock it in.",
+    note: "No spam. Unsubscribe in one click.",
+  },
+  columns: {
+    shop: "Shop",
+    help: "Help",
+    account: "Account",
+  },
+  /** The small caps label above the studio email. */
+  contactLabel: "Studio",
+  legal: "All rights reserved.",
+  // TODO: client to confirm origin claim
+  trust: "Made in India. Shipped nationwide.",
+} as const;

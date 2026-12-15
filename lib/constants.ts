@@ -9,7 +9,7 @@ export const BRAND = {
   name: "FRMZERO",
   tagline: "Wear the noise",
   domain: "wtflex.in",
-  email: "studio@wtflex.in",
+  email: "studio@frmzero.in",
 } as const;
 
 export type NavLink = {
@@ -40,6 +40,22 @@ export const SOCIAL_LINKS: { label: string; href: string }[] = [
   { label: "Instagram", href: "https://instagram.com" },
   { label: "YouTube", href: "https://youtube.com" },
   { label: "X", href: "https://x.com" },
+];
+
+/** Footer "Help" column — the service pages. */
+export const FOOTER_HELP_LINKS: NavLink[] = [
+  { label: "Shipping", href: "/pages/shipping" },
+  { label: "Returns", href: "/pages/returns" },
+  { label: "Size guide", href: "/pages/size-guide" },
+  { label: "Track order", href: "/pages/track-order" },
+  { label: "Contact", href: "/pages/contact" },
+];
+
+/** Footer legal line — the small print under the divider. */
+export const LEGAL_LINKS: NavLink[] = [
+  { label: "Privacy", href: "/pages/privacy" },
+  { label: "Terms", href: "/pages/terms" },
+  { label: "Cookies", href: "/pages/cookies" },
 ];
 
 /** Placeholder cart quantity for the navbar badge. */

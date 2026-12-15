@@ -417,6 +417,7 @@ Use `useReducedMotion()`. When it returns `true`, drop to simple opacity fades
 /components
   IntroLoader.tsx        # session-scoped intro overlay
   Navbar.tsx             # responsive, scroll-aware navigation
+  Footer.tsx             # global footer: newsletter, link columns, legal row
   DressTheModel.tsx      # pinned scroll-driven "outfit" section
   GarmentLayer.tsx       # one garment layer (fly-in / hold / fade-out)
   OutfitInfo.tsx         # per-outfit info block (desktop + mobile)
@@ -441,7 +442,7 @@ Use `useReducedMotion()`. When it returns `true`, drop to simple opacity fades
 /lib
   motion.ts              # easing, duration, stagger tokens, variants + scroll hooks
   constants.ts           # nav links, brand data, shipping rules
-  content.ts             # all UI copy (nav, product, cart)
+  content.ts             # all UI copy (nav, product, cart, footer)
   outfits.ts             # Outfit type, the looks, formatPrice
   products.ts            # Product type, the catalogue + slug/sibling/related helpers
   brands.ts              # Brand type + the marquee logo list
