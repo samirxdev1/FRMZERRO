@@ -160,21 +160,113 @@ export const MARQUEE = {
   gap: 64,
 } as const;
 
-/* ---------------- Add to cart & cart UI (DESIGN_SYSTEM.md §E) ---------------- */
+/* ---------------- Add to cart (DESIGN_SYSTEM.md §E) ---------------- */
 
-/** The flying-tee clone: source rect → navbar cart icon. */
-export const flyToCart = {
-  /** Total flight time, seconds. */
-  duration: 0.85,
-  /** How far the clone rises before it drops into the cart, px. */
-  lift: 80,
-  /** Keyframe stops for the vertical lift: up, then down into the icon. */
-  liftTimes: [0, 0.35, 1] as const,
-  /** End rotate, degrees. */
-  rotate: -12,
-  /** Opacity holds until this share of the flight, then falls to zero. */
-  fadeAt: 0.85,
+/**
+ * One multiplier for the entire add-to-cart choreography. Every duration below
+ * is already multiplied by it — raise it once to slow the whole sequence down
+ * (`1.25` = 25% slower). Geometry (scales, angles, px) is never scaled.
+ */
+export const ADD_TO_CART_SPEED = 1;
+
+/** Base timings, seconds / px — before `ADD_TO_CART_SPEED` and `?slowmo`. */
+const ADD_TO_CART_BASE = {
+  /** 1 · Press — the tee lifts as the label swaps to "Adding". */
+  press: 0.18,
+  /** 2 · Pick up — the clone appears over the source; the source vanishes. */
+  pickup: 0.27,
+  /** 3 · Flight — `clamp(min, max, distance × perPx)`, seconds. */
+  flightMin: 1.1,
+  flightMax: 1.7,
+  flightPerPx: 1 / 900,
+  /** 4 · Land — the icon / badge reaction (the flight's final beat). */
+  land: 0.15,
+  /** 5 · Settle — the pause after landing, before "Added" and the drawer. */
+  settle: 0.25,
+  /** The source tee's press lift. */
+  pressScale: 1.04,
+  pressLift: 6,
+  /** The clone's pick-up pose, held until the flight begins. */
+  pickupRotate: -4,
+  pickupScale: 1.06,
+  /** Flight arc: `clamp(min, max, distance × factor)`, px. */
+  arcMin: 60,
+  arcMax: 120,
+  arcFactor: 0.12,
+  /** Flight rotation: pick-up → mid-flight → landing, degrees. */
+  rotateMid: -14,
+  rotateEnd: -6,
+  /** The clone holds full opacity until this share of the flight. */
+  fadeAt: 0.88,
+  /** Landing: the badge pulse and the cart icon's up-nudge. */
+  badge: 0.35,
+  nudge: 3,
+  /** Settle: the source tee fades back in, seconds. */
+  settleFade: 0.4,
+  /** How long "Added" + the check stay up before the button resets, ms. */
+  addedMs: 2000,
+  /** Reduced motion — the "Adding" hold before an in-place landing, seconds. */
+  reducedAdding: 0.4,
 } as const;
+
+/** The concrete numbers for one add-to-cart sequence. */
+export type AddToCartTimings = {
+  press: number;
+  pickup: number;
+  flight: { min: number; max: number; perPx: number };
+  land: number;
+  settle: number;
+  pressScale: number;
+  pressLift: number;
+  pickupRotate: number;
+  pickupScale: number;
+  arc: { min: number; max: number; factor: number };
+  rotate: { mid: number; end: number };
+  fadeAt: number;
+  badge: number;
+  nudge: number;
+  settleFade: number;
+  addedMs: number;
+  reducedAdding: number;
+};
+
+/**
+ * Resolve the sequence's timings. `multiplier` is the dev-only `?slowmo`
+ * factor; every *duration* moves by it (and by `ADD_TO_CART_SPEED`), while the
+ * geometry stays fixed.
+ */
+export function addToCartTimings(multiplier = 1): AddToCartTimings {
+  const m = ADD_TO_CART_SPEED * multiplier;
+  const b = ADD_TO_CART_BASE;
+
+  return {
+    press: b.press * m,
+    pickup: b.pickup * m,
+    flight: { min: b.flightMin * m, max: b.flightMax * m, perPx: b.flightPerPx * m },
+    land: b.land * m,
+    settle: b.settle * m,
+    badge: b.badge * m,
+    settleFade: b.settleFade * m,
+    addedMs: b.addedMs * m,
+    reducedAdding: b.reducedAdding * m,
+    pressScale: b.pressScale,
+    pressLift: b.pressLift,
+    pickupRotate: b.pickupRotate,
+    pickupScale: b.pickupScale,
+    arc: { min: b.arcMin, max: b.arcMax, factor: b.arcFactor },
+    rotate: { mid: b.rotateMid, end: b.rotateEnd },
+    fadeAt: b.fadeAt,
+    nudge: b.nudge,
+  };
+}
+
+/** The default timings (speed 1, no slow-mo) — also the DESIGN_SYSTEM record. */
+export const ADD_TO_CART = addToCartTimings();
+
+/** Flight duration, seconds, for a source → cart-icon distance in px. */
+export function flightDuration(distance: number, t: AddToCartTimings = ADD_TO_CART): number {
+  return Math.min(Math.max(distance * t.flight.perPx, t.flight.min), t.flight.max);
+}
 
 /** How long the navbar stays pinned after a flight lands, ms. */
 export const NAVBAR_PIN_RELEASE_MS = 1500;
@@ -182,8 +274,8 @@ export const NAVBAR_PIN_RELEASE_MS = 1500;
 /** The mini-cart drawer: slides in from the right. */
 export const drawerSlide: Variants = {
   hidden: { x: "100%" },
-  show: { x: "0%", transition: { duration: 0.5, ease: EASE_OUT_EXPO } },
-  exit: { x: "100%", transition: { duration: 0.5, ease: EASE_OUT_EXPO } },
+  show: { x: "0%", transition: { duration: 0.6, ease: EASE_OUT_EXPO } },
+  exit: { x: "100%", transition: { duration: 0.6, ease: EASE_OUT_EXPO } },
 };
 
 /**
@@ -222,18 +314,10 @@ export const shake = {
 /** The cart badge pulse when a flight lands (no bounce). */
 export const badgePulse = {
   scale: [1, 1.25, 1] as const,
-  duration: 0.3,
+  duration: ADD_TO_CART.badge,
   ease: EASE_OUT_EXPO,
-  /** The cart icon's small downward nudge, px, on landing. */
-  nudge: 2,
-} as const;
-
-/** Add-to-cart button state timing, ms. */
-export const addToCart = {
-  /** Minimum "Adding" time so the state change reads as deliberate. */
-  minAddingMs: 350,
-  /** How long "Added" + the check icon stays up before it resets. */
-  addedMs: 1600,
+  /** The cart icon's small up-nudge, px, on landing. */
+  nudge: ADD_TO_CART.nudge,
 } as const;
 
 /** The cart's counting numbers (line totals, summary). `useSpring` + `useTransform`. */
@@ -316,6 +400,171 @@ export const spotlightFade: Variants = {
   exit: { opacity: 0, transition: { duration: SPOTLIGHT.reducedDuration, ease: EASE_IN_OUT } },
 };
 
+/* ---------------- Lookbook (DESIGN_SYSTEM.md §E) ---------------- */
+
+/**
+ * The pinned horizontal lookbook. From `lg` the section pins and the track is
+ * scrubbed by scroll progress; phones, tablets and reduced motion fall back to
+ * a native snap scroller. Card widths live here too, so the track's geometry is
+ * one record and never a set of inline pixel numbers.
+ */
+export const LOOKBOOK = {
+  /** `useScroll` offset — the pin runs from the section's top to its bottom. */
+  offset: ["start start", "end end"] as const,
+  /** Smoothing applied to the raw scrub progress. */
+  spring: { stiffness: 70, damping: 24, mass: 0.6 } as const,
+  /** Gap between track items, px. */
+  gap: 24,
+  /** Desktop card width, px. */
+  cardWidth: 400,
+  /** Desktop header-block width, px — the first item in the strip. */
+  headerWidth: 460,
+  /** Track padding each side, px (matches the section's `lg:px-12`). */
+  edge: 48,
+  /** The card's image panel ratio, `3 / 4`. */
+  panelRatio: "3 / 4",
+  /** Parallax: the card image drifts this share of the card width… */
+  parallax: 0.06,
+  /** …over this many progress units either side of the card's centre. */
+  parallaxSpan: 0.3,
+  /** The card nearest the viewport centre → focus; its neighbours rest. */
+  focusScale: 1,
+  restScale: 0.96,
+  focusOpacity: 1,
+  restOpacity: 0.7,
+  /** Card image zoom under `(hover: hover)`. */
+  hoverScale: 1.04,
+  /** Reveal stagger on first view, s. */
+  stagger: 0.08,
+  /** Phones / tablets: the snap scroller's card width, vw. */
+  snapCardVw: 78,
+  /** How long a keyboard focus scroll takes, ms (0 = instant). */
+  focusScrollMs: 0,
+} as const;
+
+/** A masked slide-up for the lookbook header lines. */
+export const lookbookHeader: Variants = {
+  hidden: { y: "115%" },
+  show: { y: "0%", transition: { duration: DURATION.slow, ease: EASE_OUT_EXPO } },
+};
+
+/* ---------------- Product detail page (DESIGN_SYSTEM.md §E) ---------------- */
+
+/**
+ * The dynamic product page: the gallery's staged image swap, the details column
+ * and the sticky mobile bar. Geometry (ratios, the zoom factor) lives here too,
+ * so no component carries its own pixel number.
+ */
+export const PRODUCT = {
+  /** The details column sticks below the 72px navbar, px. */
+  stickyTop: 96,
+  /** The main stage ratio, `4 / 5`. */
+  stageRatio: "4 / 5",
+  /** Desktop thumbnail rail: the thumb box, px, and the gap between thumbs. */
+  thumb: 64,
+  thumbGap: 12,
+  /** Full-bleed zoom on the "print detail" view. */
+  zoomScale: 1.8,
+  /** The zoom pan follows the pointer through this spring. */
+  zoomSpring: { stiffness: 150, damping: 22, mass: 0.4 } as const,
+  /** Tabs: the panel's 12px slide + duration; the indicator's slide. */
+  panelOffset: 12,
+  panelDuration: DURATION.base,
+  indicatorDuration: DURATION.fast,
+  /** The sticky mobile add-to-cart bar's slide. */
+  barDuration: DURATION.base,
+  /** Breadcrumb / details reveal stagger. */
+  stagger: STAGGER.base,
+} as const;
+
+/** A tab panel: fades and slides 12px — the panels share a grid cell, so there is never a height change. */
+export const tabPanel: Variants = {
+  hidden: { opacity: 0, y: PRODUCT.panelOffset },
+  show: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: PRODUCT.panelDuration, ease: EASE_OUT_EXPO },
+  },
+};
+
+/** Reduced motion: the tab panel drops to a plain fade. */
+export const tabPanelReduced: Variants = {
+  hidden: { opacity: 0 },
+  show: { opacity: 1, transition: fastTransition },
+};
+
+/** The sticky mobile add-to-cart bar, sliding up from the bottom edge. */
+export const stickyBar: Variants = {
+  hidden: { y: "100%" },
+  show: { y: "0%", transition: { duration: PRODUCT.barDuration, ease: EASE_OUT_EXPO } },
+  exit: { y: "100%", transition: { duration: PRODUCT.barDuration, ease: EASE_OUT_EXPO } },
+};
+
+/* ---------------- Product gallery (DESIGN_SYSTEM.md §E) ---------------- */
+
+/**
+ * The gallery stage: the direction-aware clip-path wipe, the print-detail crop
+ * and the phone carousel's snap. Geometry lives here too, so the component
+ * never carries its own pixel or percentage.
+ */
+export const GALLERY = {
+  /** How far an image slides while it is wiped away, as a share of the stage. */
+  slide: 0.08,
+  /** The view-change wipe duration, seconds. */
+  swapDuration: 0.6,
+  /** The print-detail view: the focus point on the flat shot… */
+  printFocus: "50% 34%",
+  /** …and the zoom applied around it. */
+  printZoom: 2.2,
+  /** The `object-contain` view's inset inside the stage. */
+  containPadding: "11%",
+  /** The floor shadow under the flat tee — opacity at rest, and under the pointer. */
+  shadowOpacity: 0.12,
+  shadowHoverOpacity: 0.18,
+  /** …plus its geometry: how far above the stage's bottom edge it sits, and its box. */
+  shadowBottom: "9%",
+  shadowHeight: 20,
+  shadowWidth: "46%",
+  /** The shadow narrows slightly as the tee lifts toward the pointer. */
+  shadowHoverScaleX: 0.86,
+  /** Phones: how far the release velocity extends the projected carousel stop. */
+  velocityFactor: 0.15,
+  /** Phones: how far a swipe must project — as a share of the stage — to change view. */
+  dragThreshold: 0.2,
+  /** Phones: how far past the stage edge the stage can be pulled, as a share of width. */
+  dragElastic: 0.18,
+} as const;
+
+/**
+ * The stage's direction-aware wipe. The new image always enters from the side it
+ * is travelling from and the previous one leaves the opposite way — the same
+ * rule the spotlight uses, reversed when the user picks an earlier view.
+ * `AnimatePresence` reads `custom` (the direction) for both in and out.
+ */
+export const gallerySlide: Variants = {
+  enter: (dir: number) => ({
+    x: `${(dir >= 0 ? -1 : 1) * GALLERY.slide * 100}%`,
+    clipPath: dir >= 0 ? "inset(0% 100% 0% 0%)" : "inset(0% 0% 0% 100%)",
+  }),
+  center: {
+    x: "0%",
+    clipPath: "inset(0% 0% 0% 0%)",
+    transition: { duration: GALLERY.swapDuration, ease: EASE_OUT_EXPO },
+  },
+  exit: (dir: number) => ({
+    x: `${(dir >= 0 ? 1 : -1) * GALLERY.slide * 100}%`,
+    clipPath: dir >= 0 ? "inset(0% 0% 0% 100%)" : "inset(0% 100% 0% 0%)",
+    transition: { duration: GALLERY.swapDuration, ease: EASE_OUT_EXPO },
+  }),
+};
+
+/** Reduced motion: the view change drops to a plain crossfade. */
+export const galleryFade: Variants = {
+  enter: { opacity: 0 },
+  center: { opacity: 1, transition: { duration: DURATION.base, ease: EASE_IN_OUT } },
+  exit: { opacity: 0, transition: { duration: DURATION.base, ease: EASE_IN_OUT } },
+};
+
 /* ---------------- Pointer capability ---------------- */
 
 const HOVER_QUERY = "(hover: hover)";
@@ -336,6 +585,34 @@ const getHoverServerSnapshot = () => false;
  */
 export function useHoverCapable(): boolean {
   return useSyncExternalStore(subscribeToHover, getHoverSnapshot, getHoverServerSnapshot);
+}
+
+/** The one breakpoint the lookbook and the sticky product bar switch on. */
+export const DESKTOP_QUERY = "(min-width: 1024px)";
+
+/**
+ * `matchMedia` as an external store. The server snapshot is always `false`, so
+ * SSR paints the phone/tablet layout and the client upgrades after hydration —
+ * the same contract as `useHoverCapable`.
+ */
+export function useMediaQuery(query: string): boolean {
+  const subscribe = useCallback(
+    (callback: () => void) => {
+      const mql = window.matchMedia(query);
+      mql.addEventListener("change", callback);
+      return () => mql.removeEventListener("change", callback);
+    },
+    [query],
+  );
+  const getSnapshot = useCallback(() => window.matchMedia(query).matches, [query]);
+  const getServerSnapshot = useCallback(() => false, []);
+
+  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+}
+
+/** `(min-width: 1024px)` — the breakpoint the pinned lookbook starts at. */
+export function useIsDesktop(): boolean {
+  return useMediaQuery(DESKTOP_QUERY);
 }
 
 /** What `useTiltOnPointer` hands back to a tilting surface. */

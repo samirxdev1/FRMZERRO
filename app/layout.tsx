@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Poppins } from "next/font/google";
+import { BRAND } from "@/lib/constants";
 import "./globals.css";
 
 const poppins = Poppins({
@@ -10,6 +11,8 @@ const poppins = Poppins({
 });
 
 export const metadata: Metadata = {
+  // Resolves the Open Graph / Twitter images the product pages emit.
+  metadataBase: new URL(`https://${BRAND.domain}`),
   title: "FRMZERO — Wear the Noise",
   description:
     "FRMZERO is a premium Indian streetwear label built around heavyweight T-shirts, oversized fits and pieces made to move.",

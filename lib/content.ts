@@ -31,6 +31,73 @@ export const COLOUR_SPOTLIGHT_COPY = {
   ],
 } as const;
 
+/** The lookbook strip — the model looks joined with the tees they wear. */
+export const LOOKBOOK_COPY = {
+  eyebrow: "The Lookbook",
+  heading: "Four colours. One fit.",
+  intro:
+    "The same boxy cut, shot on the street. Pick the shade that is already yours.",
+  /** The card's text link. */
+  shopLink: "Shop this tee",
+  /** Read out with the card index for screen readers. */
+  cardLabel: (name: string, colour: string) => `${name} in ${colour}`,
+} as const;
+
+/** The dynamic product page — one tee, its colourways and its details. */
+export const PRODUCT_COPY = {
+  home: "Home",
+  category: "T-Shirts",
+  categoryHref: "/collections/t-shirts",
+  colourLabel: "Colour",
+  sizeLabel: "Size",
+  sizeGuide: "Size guide",
+  quantityLabel: "Quantity",
+  /** Gallery view names — the thumbnail rail and the phone carousel. */
+  viewFlat: "Flat lay",
+  viewModel: "Worn",
+  viewPrint: "Print detail",
+  addToCart: "Add to cart",
+  wishlistAdd: "Add to wishlist",
+  wishlistRemove: "Remove from wishlist",
+  /** Tab list — the ids double as the panel ids. */
+  tabs: [
+    { id: "details", label: "Details" },
+    { id: "fit", label: "Fit and fabric" },
+    { id: "shipping", label: "Shipping and returns" },
+  ],
+  fitLabel: "Fit",
+  fabricLabel: "Fabric",
+  careLabel: "Care",
+  sizeGuideHeading: "Size guide",
+  sizeGuideIntro:
+    "All measurements are the garment's flat width, in inches. If you are between sizes, size down for a closer fit.",
+  sizeGuideNote:
+    "How to measure: lay a tee you already own flat, measure straight across the chest, and match it to the table.",
+  sizeColumns: ["Size", "Chest", "Length"],
+  // TODO: confirm measurements with client
+  sizeRows: [
+    ["S", "20", "27"],
+    ["M", "21.5", "28"],
+    ["L", "23", "29"],
+    ["XL", "24.5", "30"],
+  ],
+  close: "Close",
+  /** The tab list's accessible name. */
+  infoTabsLabel: "Product information",
+  shippingDispatch: "Dispatched within 2–3 working days across India.",
+  shippingReturns: "Easy 14-day returns on unworn pieces with the tags still attached.",
+  /** Shipping panel — reads the live threshold and fee from lib/constants.ts. */
+  shippingFree: (amount: string) => `Free shipping on orders over ${amount}.`,
+  shippingFee: (amount: string) => `Below that, a flat ${amount} shipping fee applies.`,
+  related: "You may also like",
+  relatedCta: "Shop T-Shirts",
+  /** The product 404. */
+  notFoundTitle: "We could not find that tee.",
+  notFoundBody:
+    "The link may be out of date, or the colourway sold out. Every tee we still have is one tap away.",
+  notFoundCta: "Back to the shop",
+} as const;
+
 /** Shared strings for the mini cart and the cart page. */
 export const CART_COPY = {
   title: "Your cart",

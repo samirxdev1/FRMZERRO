@@ -172,7 +172,7 @@ export default function ProductCard({ product, index }: ProductCardProps) {
                 }}
               >
                 <Image
-                  src={product.image}
+                  src={product.images.flat}
                   alt={`${product.colorName} ${product.name}`}
                   width={TEE_IMAGE.width}
                   height={TEE_IMAGE.height}

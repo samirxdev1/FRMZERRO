@@ -37,6 +37,20 @@ export type Flight = {
   from: Rect;
   /** Where it must end up (the navbar cart icon). */
   to: Rect;
+  /** Total flight time, seconds — already speed- and slow-mo-scaled. */
+  duration: number;
+  /** The pick-up hold before the flight begins, seconds. */
+  delay: number;
+  /** Peak of the flight arc, px. */
+  arc: number;
+  /** The clone's held pick-up scale before it flies. */
+  pickupScale: number;
+  /** Rotation at pick-up / mid-flight / landing, degrees. */
+  rotateFrom: number;
+  rotateMid: number;
+  rotateEnd: number;
+  /** Opacity holds until this share of the flight, then falls to zero. */
+  fadeAt: number;
 };
 
 export type Toast = {
@@ -166,11 +180,10 @@ export const useCartStore = create<CartStore>()(
         set((state) => ({ cartIcons: state.cartIcons.filter((icon) => icon !== el) })),
 
       startFlight: (flight) => set((state) => ({ flights: [...state.flights, flight] })),
+      // Removing the finished clone is purely visual — the landing signal is
+      // bumped by the add-to-cart flow, exactly when the tee arrives.
       completeFlight: (id) =>
-        set((state) => ({
-          flights: state.flights.filter((f) => f.id !== id),
-          landedAt: state.landedAt + 1,
-        })),
+        set((state) => ({ flights: state.flights.filter((f) => f.id !== id) })),
       noteLanding: () => set((state) => ({ landedAt: state.landedAt + 1 })),
 
       pushToast: (toast) => {

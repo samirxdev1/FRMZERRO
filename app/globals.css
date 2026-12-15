@@ -178,6 +178,15 @@
   height: 100svh;
 }
 
+/* The lookbook's pin: the section is one viewport taller than the track's
+   horizontal overflow, so the panel inside can stay stuck for the whole scrub.
+   `--lookbook-distance` is measured by <Lookbook />; `svh` matches the pins above. */
+@utility lookbook-pin {
+  position: relative;
+  height: calc(var(--lookbook-distance, 0px) + 100vh);
+  height: calc(var(--lookbook-distance, 0px) + 100svh);
+}
+
 /* The model frame inside the pinned panel — 62svh on phones, 80svh from `lg`
    up. Uses the same `var()` + `vh` fallback pattern as the pin track above, so
    the pre-`svh` declaration survives the CSS minifier. */
@@ -223,6 +232,21 @@
     .hint-line::after {
       animation: none;
     }
+  }
+
+  /* The lookbook's native scroller (phones, tablets, reduced motion): no bar. */
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* The product page's sticky add-to-cart bar clears the iOS home indicator. */
+  .pb-safe {
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
   }
 }
 

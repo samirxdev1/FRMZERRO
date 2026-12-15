@@ -1,19 +1,36 @@
 /* ============================================================
    Featured products + the colour-spotlight tee — the data source for the
-   product grid, the colour spotlight and the cart.
+   product grid, the colour spotlight, the product pages and the cart.
    Rulebook: DESIGN_SYSTEM.md §H
 
-   Images point at the optimised FLAT tee shots produced by
+   Images point at the optimised assets produced by
    `node scripts/optimize-assets.mjs` — never the 4000×4000 originals and never
-   the model renders. `TEE_IMAGE` is their shared trimmed size (see
-   /public/model/README.md).
+   the model renders. `images.flat` is the trimmed tee shot (`TEE_IMAGE`);
+   `images.model` is the worn render on the shared 3:4 canvas (`MODEL_CANVAS`).
    ============================================================ */
 
 /** The sizes every tee ships in unless a product overrides them. */
 export const DEFAULT_SIZES = ["S", "M", "L", "XL"] as const;
 
+/**
+ * Every flat tee is trimmed and resized to this canvas, so `next/image` can be
+ * given an exact intrinsic size and never guesses the aspect ratio.
+ */
+export const TEE_IMAGE = { width: 1100, height: 959 } as const;
+
+/**
+ * One cut, worn in four colours. Every product carries this group so a product
+ * page can lay out the full swatch row (`getColorSiblings`).
+ */
+export const COLOR_GROUP = "boxy-oversized-tee";
+
 export type Product = {
+  /** Stable cart identity — never changes, even if the URL does. */
   id: string;
+  /** URL segment, unique and kebab-case. Links always use `productHref(slug)`. */
+  slug: string;
+  /** Products that are the same tee in another colour share this. */
+  colorGroup: string;
   /** Realistic streetwear name — never lorem ipsum. */
   name: string;
   category: string;
@@ -25,34 +42,67 @@ export type Product = {
   colorName: string;
   /** Product colour for the swatch only — never UI chrome (DESIGN_SYSTEM.md §B). */
   colorHex: string;
-  /** Flat tee product shot, trimmed to `TEE_IMAGE`. */
-  image: string;
+  images: {
+    /** Flat tee product shot, trimmed to `TEE_IMAGE`. */
+    flat: string;
+    /** The same cut worn by the model, on the shared 3:4 canvas. */
+    model: string;
+  };
+  /** Canonical product route — always `/products/${slug}`. */
   href: string;
   /** Available sizes. Defaults to `DEFAULT_SIZES`. */
   sizes: string[];
+  description: string;
+  /** Short, scannable selling points — three or four. */
+  highlights: string[];
+  fit: string;
+  /** Neutral wording for anything factual the client still has to confirm. */
+  fabric: string;
+  care: string[];
 };
 
-/**
- * Every flat tee is trimmed and resized to this canvas, so `next/image` can be
- * given an exact intrinsic size and never guesses the aspect ratio.
- */
-export const TEE_IMAGE = { width: 1100, height: 959 } as const;
+/** The one place a product URL is built. */
+export const productHref = (slug: string) => `/products/${slug}`;
+
+const CARE_STANDARD = [
+  "Machine wash cold, inside out",
+  "Dry flat in the shade",
+  "Warm iron, never directly on the print",
+];
 
 export const PRODUCTS: Product[] = [
   {
     id: "still-going-tee",
+    slug: "still-going-tee-purple",
+    colorGroup: COLOR_GROUP,
     name: "Still Going Tee",
     category: "Oversized T-Shirt",
     price: 1899,
     badge: "New",
     colorName: "Violet",
     colorHex: "#6C4C8A",
-    image: "/model/optimized/tee-purple.webp",
-    href: "/products/still-going-tee",
+    images: {
+      flat: "/model/optimized/tee-purple.webp",
+      model: "/model/optimized/base-with-purple.webp",
+    },
+    href: productHref("still-going-tee-purple"),
     sizes: [...DEFAULT_SIZES],
+    description:
+      "A boxy oversized tee in a deep violet wash, cut to keep its shape and its colour. The one you reach for first, worn with everything.",
+    highlights: [
+      "Boxy oversized cut with a dropped shoulder",
+      "Ribbed neckline that holds its shape",
+      "Deep violet dye that stays after washing",
+    ],
+    fit: "Oversized. Size down for a closer cut.",
+    // TODO: client to confirm fabric weight
+    fabric: "Heavyweight cotton jersey, pre-shrunk",
+    care: [...CARE_STANDARD],
   },
   {
     id: "after-hours-tee",
+    slug: "after-hours-tee-black",
+    colorGroup: COLOR_GROUP,
     name: "After Hours Tee",
     category: "Oversized T-Shirt",
     price: 1499,
@@ -60,34 +110,105 @@ export const PRODUCTS: Product[] = [
     badge: "Sale",
     colorName: "Jet Black",
     colorHex: "#141414",
-    image: "/model/optimized/tee-black.webp",
-    href: "/products/after-hours-tee",
+    images: {
+      flat: "/model/optimized/tee-black.webp",
+      model: "/model/optimized/base-with-black.webp",
+    },
+    href: productHref("after-hours-tee-black"),
     sizes: [...DEFAULT_SIZES],
+    description:
+      "Jet black and easy to wear. A boxy oversized tee that reads sharp with denim, holds its depth through every wash and never looks tired.",
+    highlights: [
+      "Deep jet black that resists fading",
+      "Boxy body, dropped shoulder, straight hem",
+      "Soft hand-feel from the first wear",
+    ],
+    fit: "Oversized. Size down for a closer cut.",
+    // TODO: client to confirm fabric weight
+    fabric: "Heavyweight cotton jersey, pre-shrunk",
+    care: [...CARE_STANDARD],
   },
   {
     id: "field-notes-tee",
+    slug: "field-notes-tee-moss",
+    colorGroup: COLOR_GROUP,
     name: "Field Notes Tee",
     category: "Oversized T-Shirt",
     price: 2099,
     badge: "Few left",
     colorName: "Moss",
     colorHex: "#4E6B4A",
-    image: "/model/optimized/tee-green.webp",
-    href: "/products/field-notes-tee",
+    images: {
+      flat: "/model/optimized/tee-green.webp",
+      model: "/model/optimized/base-with-green.webp",
+    },
+    href: productHref("field-notes-tee-moss"),
     sizes: [...DEFAULT_SIZES],
+    description:
+      "A muted moss green with a utilitarian feel. Boxy, structured and quietly different — the shade that lifts a plain outfit without shouting.",
+    highlights: [
+      "Muted moss green, garment dyed",
+      "Boxy oversized cut with a dropped shoulder",
+      "Substantial fabric that stands away from the body",
+    ],
+    fit: "Oversized. Size down for a closer cut.",
+    // TODO: client to confirm fabric weight
+    fabric: "Heavyweight cotton jersey, pre-shrunk",
+    care: [...CARE_STANDARD],
   },
   {
     id: "slow-burn-tee",
+    slug: "slow-burn-tee-pink",
+    colorGroup: COLOR_GROUP,
     name: "Slow Burn Tee",
     category: "Oversized T-Shirt",
     price: 1999,
     colorName: "Rose",
     colorHex: "#D1809B",
-    image: "/model/optimized/tee-pink.webp",
-    href: "/products/slow-burn-tee",
+    images: {
+      flat: "/model/optimized/tee-pink.webp",
+      model: "/model/optimized/base-with-pink.webp",
+    },
+    href: productHref("slow-burn-tee-pink"),
     sizes: [...DEFAULT_SIZES],
+    description:
+      "A soft rose that keeps the oversized cut honest. Worn loose over denim or tucked, it brings a little warmth to a monochrome wardrobe.",
+    highlights: [
+      "Soft rose dye with a matte finish",
+      "Boxy oversized cut with a dropped shoulder",
+      "Holds its shape and its colour on repeat wear",
+    ],
+    fit: "Oversized. Size down for a closer cut.",
+    // TODO: client to confirm fabric weight
+    fabric: "Heavyweight cotton jersey, pre-shrunk",
+    care: [...CARE_STANDARD],
   },
 ];
+
+/** Look a product up by its URL segment. */
+export function getProductBySlug(slug: string): Product | undefined {
+  return PRODUCTS.find((product) => product.slug === slug);
+}
+
+/**
+ * Every colourway of the same tee, in catalogue order — the product page's
+ * swatch row. Includes the product itself so the row keeps a stable order and
+ * the current colour can be marked selected.
+ */
+export function getColorSiblings(product: Product): Product[] {
+  return PRODUCTS.filter((entry) => entry.colorGroup === product.colorGroup);
+}
+
+/**
+ * "You may also like" — other products first, then the colour siblings of the
+ * same tee. Capped at `n`.
+ */
+export function getRelatedProducts(product: Product, n = 4): Product[] {
+  const others = PRODUCTS.filter((entry) => entry.id !== product.id);
+  const rest = others.filter((entry) => entry.colorGroup !== product.colorGroup);
+  const siblings = others.filter((entry) => entry.colorGroup === product.colorGroup);
+  return [...rest, ...siblings].slice(0, n);
+}
 
 /* ============================================================
    Colour spotlight — ONE tee, four colourways.
@@ -103,6 +224,8 @@ export type TeeColour = {
   colorHex: string;
   /** Flat tee shot for this colourway. */
   image: string;
+  /** The product page this colourway belongs to. */
+  slug: string;
 };
 
 /** The spotlight tee: one cut, shared name / price / sizes. */
@@ -111,7 +234,6 @@ export const SPOTLIGHT_TEE = {
   category: "Oversized T-Shirt",
   price: 1899,
   sizes: [...DEFAULT_SIZES],
-  href: "/products/boxy-oversized-tee",
 } as const;
 
 export const SPOTLIGHT_COLOURS: TeeColour[] = [
@@ -120,24 +242,28 @@ export const SPOTLIGHT_COLOURS: TeeColour[] = [
     colorName: "Violet",
     colorHex: "#6C4C8A",
     image: "/model/optimized/tee-purple.webp",
+    slug: "still-going-tee-purple",
   },
   {
     id: "boxy-oversized-tee-black",
     colorName: "Jet Black",
     colorHex: "#141414",
     image: "/model/optimized/tee-black.webp",
+    slug: "after-hours-tee-black",
   },
   {
     id: "boxy-oversized-tee-moss",
     colorName: "Moss",
     colorHex: "#4E6B4A",
     image: "/model/optimized/tee-green.webp",
+    slug: "field-notes-tee-moss",
   },
   {
     id: "boxy-oversized-tee-rose",
     colorName: "Rose",
     colorHex: "#D1809B",
     image: "/model/optimized/tee-pink.webp",
+    slug: "slow-burn-tee-pink",
   },
 ];
 
@@ -160,7 +286,18 @@ export type CatalogEntry = {
   sizes: string[];
 };
 
-const gridEntries: CatalogEntry[] = PRODUCTS.map((product) => ({ ...product }));
+const gridEntries: CatalogEntry[] = PRODUCTS.map((product) => ({
+  id: product.id,
+  name: product.name,
+  category: product.category,
+  price: product.price,
+  compareAt: product.compareAt,
+  colorName: product.colorName,
+  colorHex: product.colorHex,
+  image: product.images.flat,
+  href: product.href,
+  sizes: [...product.sizes],
+}));
 
 const spotlightEntries: CatalogEntry[] = SPOTLIGHT_COLOURS.map((colour) => ({
   id: colour.id,
@@ -170,7 +307,7 @@ const spotlightEntries: CatalogEntry[] = SPOTLIGHT_COLOURS.map((colour) => ({
   colorName: colour.colorName,
   colorHex: colour.colorHex,
   image: colour.image,
-  href: SPOTLIGHT_TEE.href,
+  href: productHref(colour.slug),
   sizes: [...SPOTLIGHT_TEE.sizes],
 }));
 

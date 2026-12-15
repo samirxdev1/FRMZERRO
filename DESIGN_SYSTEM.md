@@ -272,19 +272,18 @@ these `lib/motion.ts` tokens — never from inline numbers.
 
 | Token                  | Value         | Use                                                    |
 | ---------------------- | ------------- | ------------------------------------------------------ |
-| `flyToCart`            | `duration 0.85s`, `lift 80px`, `liftTimes [0, .35, 1]`, `rotate -12deg`, `fadeAt 0.85` | The clone's curved flight from the source image to the navbar cart icon. |
+| `ADD_TO_CART_SPEED`    | `1`           | One multiplier for the whole add-to-cart body. Every duration below is already scaled by it — set `1.25` for 25% slower. Geometry never scales. |
+| `ADD_TO_CART`          | `press .18`, `pickup .27`, `flight {min 1.1, max 1.7, perPx 1/900}`, `land .15`, `settle .25`, `badge .35`, `nudge 3px`, `settleFade .4`, `addedMs 2000`, `reducedAdding .4`; `pressScale 1.04`, `pressLift 6px`, `pickupRotate -4°`, `pickupScale 1.06`, `arc {60,120,0.12}`, `rotate {-14°, -6°}`, `fadeAt .88` | The five-phase add-to-cart choreography (press → pick up → flight → land → settle). `addToCartTimings(m)` resolves the numbers; `flightDuration(distance)` gives the flight time. Dev-only `?slowmo=3` multiplies the durations. |
 | `NAVBAR_PIN_RELEASE_MS`| `1500`        | How long the navbar stays pinned after a flight lands, ms. |
-| `drawerSlide`          | `x 100%→0`, `0.5s`, ease-out-expo | The mini-cart drawer.                     |
+| `drawerSlide`          | `x 100%→0`, `0.6s`, ease-out-expo | The mini-cart drawer.                     |
 | `rowEnter`             | `opacity 0→1, y 24→0`; `exit` `opacity→0, x 24` | One cart row / the spotlight detail column arriving — and the cart page's remove. |
 | `summaryEnter`         | `opacity 0→1, x 24→0`  | The cart summary arriving once the rows have landed.   |
 | `numberRoll`           | `0.5s`, ease-out-expo | Masked number roll for quantities and totals. |
 | `countSpring`          | `duration 0.5s, bounce 0` | The counting price/total numbers (`useSpring` + `useTransform`). |
 | `shake`                | `x [0,-6,6,-4,4,0]`, `0.35s` | The size-check shake.                     |
-| `badgePulse`           | `scale [1, 1.25, 1]`, `0.3s`, ease-out-expo, `nudge 2px` | The cart badge (and icon nudge) on landing. |
-| `addToCart.minAddingMs`| `350`         | Minimum "Adding" window before the label may advance.  |
-| `addToCart.addedMs`    | `1600`        | How long "Added" stays up before it resets.            |
+| `badgePulse`           | `scale [1, 1.25, 1]`, `0.35s`, ease-out-expo, icon nudge `y 0→-3px→0` | The cart badge (and icon nudge) on landing. |
 | `CART_FEEDBACK.toastMs`| `5000`        | The cart page's undo toast lifetime.                   |
-| `CART_FEEDBACK.highlightMs` | `1200`   | How long a just-added line stays outlined.             |
+| `CART_FEEDBACK.highlightMs` | `1200`   | How long a just-added line stays outlined (the 1px `--accent` ring). |
 | `SPOTLIGHT.slide`      | `0.18`        | Colour-change travel, as a share of the stage width.   |
 | `SPOTLIGHT.wordShift`  | `0.1`         | Outlined colour word parallax against the tee, as a share. |
 | `SPOTLIGHT.colourDuration` | `0.6s`    | Colour-change duration (clip-path wipe).               |
@@ -298,6 +297,62 @@ these `lib/motion.ts` tokens — never from inline numbers.
 
 `useTiltOnPointer(max)` wraps `hoverTilt` into a reusable pointer-tilt hook —
 the same tilt the product cards use, now shared with the colour spotlight.
+
+### Lookbook (horizontal pinned strip)
+
+The lookbook joins `OUTFITS` (`lib/outfits.ts`) with `PRODUCTS` by slug and shows
+one card per look. From `lg` the section pins and the track is scrubbed by scroll
+progress; phones, tablets and reduced motion fall back to a native snap scroller.
+Every value below is a `LOOKBOOK.*` record in `lib/motion.ts`.
+
+| Token                       | Value      | Meaning                                                     |
+| --------------------------- | ---------- | ----------------------------------------------------------- |
+| `LOOKBOOK.offset`           | `["start start", "end end"]` | The `useScroll` offset the pin spans.      |
+| `LOOKBOOK.spring`           | `stiffness 70, damping 24, mass 0.6` | Smoothing on the scrub progress.  |
+| `LOOKBOOK.gap`              | `24px`     | Gap between track items.                                    |
+| `LOOKBOOK.cardWidth`        | `400px`    | Desktop card width.                                         |
+| `LOOKBOOK.headerWidth`      | `460px`    | Desktop header block — the first item in the strip.         |
+| `LOOKBOOK.edge`             | `48px`     | Track leading / trailing padding (matches `lg:px-12`).      |
+| `LOOKBOOK.panelRatio`       | `3 / 4`    | The card's image panel ratio.                               |
+| `LOOKBOOK.parallax`         | `0.06`     | Card image drift, as a share of the card width (opposite to the track). |
+| `LOOKBOOK.parallaxSpan`     | `0.3`      | Progress units either side of a card's centre the drift spans. |
+| `LOOKBOOK.focusScale` / `restScale` | `1` / `0.96` | The card nearest the viewport centre, and its neighbours. |
+| `LOOKBOOK.focusOpacity` / `restOpacity` | `1` / `0.7` | The same cards' opacity.         |
+| `LOOKBOOK.hoverScale`       | `1.04`     | Card image zoom, `(hover: hover)` only, over `duration.slow`. |
+| `LOOKBOOK.stagger`          | `0.08s`    | Card reveal stagger on first view.                          |
+| `LOOKBOOK.snapCardVw`       | `78vw`     | Phone / tablet snap-scroller card width.                    |
+| `LOOKBOOK.focusScrollMs`    | `0`        | Keyboard focus scroll to an off-screen card (`0` = instant). |
+| `lookbookHeader`            | `y 115%→0`, `duration.slow`, ease-out-expo | The header's masked slide-up. |
+| `useMediaQuery(query)` / `useIsDesktop()` | — | `matchMedia` as an external store (server snapshot `false`), the breakpoint the pin starts at. |
+
+### Product detail page (gallery, tabs, sticky bar)
+
+`/products/[slug]` renders one product at a time. The gallery stage, the
+information tabs and the mobile bar all take their geometry and timings from the
+`PRODUCT.*` and `GALLERY.*` records in `lib/motion.ts` — no component carries its
+own pixel or percentage.
+
+| Token                          | Value      | Meaning                                              |
+| ------------------------------ | ---------- | ----------------------------------------------------- |
+| `PRODUCT.stickyTop`            | `96px`     | The details column sticks below the 72px navbar.       |
+| `PRODUCT.stageRatio`           | `4 / 5`    | The gallery stage ratio.                               |
+| `PRODUCT.thumb` / `thumbGap`   | `64px` / `12px` | Desktop thumbnail rail box and gap.                |
+| `PRODUCT.zoomScale`            | `1.8`      | Hover zoom on the stage, `(hover: hover)` only.         |
+| `PRODUCT.zoomSpring`           | `stiffness 150, damping 22, mass 0.4` | The zoom + pan follow.        |
+| `PRODUCT.panelOffset` / `panelDuration` | `12px` / `0.4s` | Tab panel slide + fade.        |
+| `PRODUCT.indicatorDuration`    | `0.2s`     | The `layoutId` tab underline's slide.                  |
+| `PRODUCT.barDuration`          | `0.4s`     | The sticky mobile bar's slide.                         |
+| `PRODUCT.stagger`              | `0.08s`    | Breadcrumb / details reveal stagger.                   |
+| `tabPanel` / `tabPanelReduced` | `opacity 0→1, y 12→0` / plain fade | The tab panel. Panels share one grid cell, so switching never changes the column height. |
+| `stickyBar`                    | `y 100%→0`, `0.4s`, ease-out-expo | The mobile add-to-cart bar.  |
+| `GALLERY.slide`                | `0.08`     | Wipe travel, as a share of the stage width.            |
+| `GALLERY.swapDuration`         | `0.6s`     | The view-change wipe duration.                         |
+| `GALLERY.printFocus` / `printZoom` | `50% 34%` / `2.2` | The print-detail crop's focus point and zoom. |
+| `GALLERY.containPadding`       | `11%`      | The `object-contain` flat shot's inset.                |
+| `GALLERY.shadowOpacity` / `shadowHoverOpacity` | `0.12` / `0.18` | The floor shadow at rest and under the pointer. |
+| `GALLERY.shadowBottom` / `shadowHeight` / `shadowWidth` / `shadowHoverScaleX` | `9%` / `20px` / `46%` / `0.86` | The floor shadow's box, and its narrowing on hover. |
+| `GALLERY.velocityFactor` / `dragThreshold` / `dragElastic` | `0.15` / `0.2` / `0.18` | The phone carousel: projected swipe from release velocity, the share of the stage a swipe must pass, and its rubber-band. |
+| `gallerySlide` / `galleryFade` | direction-aware `clip-path` inset + `slide` shift / plain crossfade | The stage wipe; `AnimatePresence` reads `custom` (the direction), so an earlier view reverses it. |
 
 ### Reduced motion
 
@@ -355,6 +410,10 @@ Use `useReducedMotion()`. When it returns `true`, drop to simple opacity fades
   globals.css            # CSS variable tokens + @theme mapping + base layer
   layout.tsx             # Poppins, metadata, <html>/<body> shell
   page.tsx               # composes IntroLoader + Navbar + sections
+  cart/page.tsx          # the /cart route
+  products/[slug]/
+    page.tsx             # product detail — data, JSON-LD + generateMetadata
+    not-found.tsx        # the in-segment product 404
 /components
   IntroLoader.tsx        # session-scoped intro overlay
   Navbar.tsx             # responsive, scroll-aware navigation
@@ -364,14 +423,31 @@ Use `useReducedMotion()`. When it returns `true`, drop to simple opacity fades
   FeaturedProducts.tsx   # product grid after the pin
   ProductCard.tsx        # one product card (image, badge, wishlist, quick add)
   BrandMarquee.tsx       # seamless, scroll-reactive brand logo strip
+  ColourSpotlight.tsx    # scroll-linked colour spotlight stage
+  Lookbook.tsx           # pinned horizontal lookbook strip
+  CartPage.tsx           # the /cart composition
+  MiniCart.tsx           # the mini-cart drawer
+  CartFlights.tsx        # the add-to-cart flight layer
+  Toaster.tsx            # toast host (undo, checkout demo)
+  FreeShippingBar.tsx    # free-shipping progress bar
+  CartEmptyState.tsx     # the empty-cart view
+  product/
+    ProductDetail.tsx    # the client shell for /products/[slug]
+    ProductGallery.tsx   # the 3-view stage (flat / worn / print)
+    ProductInfo.tsx      # details column: colour, size, qty, tabs
+  ui/                    # Button, Badge, Price, Swatch, SizeSelector,
+                         # QuantityStepper, AddToCartLabel, CountUp, LineLoader
   brand-logos/           # the placeholder wordmark SVGs, one per partner
 /lib
   motion.ts              # easing, duration, stagger tokens, variants + scroll hooks
-  constants.ts           # nav links, brand data
-  outfits.ts             # Outfit type, the 4 outfits, derived layer placements
-  products.ts            # Product type + the featured product grid data
+  constants.ts           # nav links, brand data, shipping rules
+  content.ts             # all UI copy (nav, product, cart)
+  outfits.ts             # Outfit type, the looks, formatPrice
+  products.ts            # Product type, the catalogue + slug/sibling/related helpers
   brands.ts              # Brand type + the marquee logo list
-  cart.tsx               # tiny cart store (context) shared by the navbar + cards
+  cart.ts                # cart store (zustand) + totals/hydration helpers
+  use-add-to-cart.ts     # the one staged add-to-cart timeline
+  use-modal.ts           # scroll lock, focus trap, Escape, focus restore
 /public
   model/                 # base.svg + garment layers + README (asset spec)
 /DESIGN_SYSTEM.md        # this file

@@ -21,6 +21,8 @@ export type Outfit = {
   look: string;
   /** Huge outlined word behind the model. */
   collectionWord: string;
+  /** The product this look wears — joins to `PRODUCTS` in products.ts. */
+  slug: string;
   href: string;
 };
 
@@ -47,7 +49,8 @@ export const OUTFITS: Outfit[] = [
     tee: "/model/optimized/tee-purple.webp",
     look: "/model/optimized/base-with-purple.webp",
     collectionWord: "VIOLET",
-    href: "/products/still-going-tee",
+    slug: "still-going-tee-purple",
+    href: "/products/still-going-tee-purple",
   },
   {
     id: "after-hours-black",
@@ -59,7 +62,8 @@ export const OUTFITS: Outfit[] = [
     tee: "/model/optimized/tee-black.webp",
     look: "/model/optimized/base-with-black.webp",
     collectionWord: "MIDNIGHT",
-    href: "/products/after-hours-tee",
+    slug: "after-hours-tee-black",
+    href: "/products/after-hours-tee-black",
   },
   {
     id: "field-notes-green",
@@ -71,7 +75,8 @@ export const OUTFITS: Outfit[] = [
     tee: "/model/optimized/tee-green.webp",
     look: "/model/optimized/base-with-green.webp",
     collectionWord: "FIELD",
-    href: "/products/field-notes-tee",
+    slug: "field-notes-tee-moss",
+    href: "/products/field-notes-tee-moss",
   },
   {
     id: "slow-burn-pink",
@@ -83,7 +88,8 @@ export const OUTFITS: Outfit[] = [
     tee: "/model/optimized/tee-pink.webp",
     look: "/model/optimized/base-with-pink.webp",
     collectionWord: "BLUSH",
-    href: "/products/slow-burn-tee",
+    slug: "slow-burn-tee-pink",
+    href: "/products/slow-burn-tee-pink",
   },
 ];
 

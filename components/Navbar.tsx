@@ -21,9 +21,7 @@ import {
 } from "@/lib/cart";
 import {
   ACCOUNT_LINKS,
-  AUTO_OPEN_MINI_CART,
   BRAND,
-  CART_PATH,
   NAV_LINKS,
   SOCIAL_LINKS,
 } from "@/lib/constants";
@@ -154,7 +152,7 @@ function CartButton({ ring }: { ring: string }) {
       transition: { duration: badgePulse.duration, ease: badgePulse.ease },
     });
     void icon.start({
-      y: [-badgePulse.nudge, 0],
+      y: [0, -badgePulse.nudge, 0],
       transition: { duration: badgePulse.duration, ease: badgePulse.ease },
     });
   }, [landedAt, reduced, badge, icon]);
@@ -204,16 +202,15 @@ export default function Navbar({ active }: { active: boolean }) {
 
   const { scrollY } = useScroll();
 
-  /* A flight (or an immediate add) lands → open the mini cart and release the
-     navbar pin 1.5s later. `lastLanded` seeds with the current value so a
-     remount never fires it spuriously. */
+  /* A flight (or an immediate add) lands → release the navbar pin 1.5s later.
+     The mini cart is opened by the add flow itself, in its settle beat — not
+     here — so the drawer waits for the tee to settle. `lastLanded` seeds with
+     the current value so a remount never fires it spuriously. */
   const landedAt = useCartLandedAt();
   const lastLanded = useRef(landedAt);
   useEffect(() => {
     if (landedAt === lastLanded.current) return;
     lastLanded.current = landedAt;
-
-    if (AUTO_OPEN_MINI_CART) useCartStore.getState().openMiniCart();
 
     const timer = window.setTimeout(
       () => useCartStore.getState().unpinNavbar(),
@@ -247,9 +244,10 @@ export default function Navbar({ active }: { active: boolean }) {
     else setRetracted(false);
   });
 
-  // `/cart` is solid from the first frame — never the transparent hero state.
-  const onCart = pathname === CART_PATH;
-  const solid = !atTop || onCart;
+  // Every route except the home hero paints a solid bar from the first frame —
+  // the transparent state exists only over the scroll-driven `/` hero.
+  const onHome = pathname === "/";
+  const solid = !onHome || !atTop;
 
   const shellState = !active ? "hidden" : reduced || !retracted || pinned ? "shown" : "away";
   const surface = solid ? "text-ink" : "text-paper";
